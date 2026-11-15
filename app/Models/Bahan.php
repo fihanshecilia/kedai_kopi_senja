@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Bahan extends Model
 {
     protected $table = 'bahans';
-    protected $primarykey = 'id_bahan';
+    protected $primaryKey = 'id_bahan';
 
     protected $fillable = [
         'nama',
