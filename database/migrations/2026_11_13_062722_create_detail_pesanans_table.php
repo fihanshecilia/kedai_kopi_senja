@@ -13,7 +13,13 @@ return new class extends Migration
     {
         Schema::create('detail_pesanans', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_pesanan');
+            $table->unsignedBigInteger('id_menu');
+            $table->integer('jumlah');
+            $table->decimal('subtotal', 10, 2);
             $table->timestamps();
+            $table->foreign('id_pesanan')->references('id')->on('pesanans')->cascadeOnDelete();
+            $table->foreign('id_menu')->references('id_menu')->on('menus')->cascadeOnDelete();
         });
     }
 

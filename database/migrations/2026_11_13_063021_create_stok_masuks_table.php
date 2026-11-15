@@ -13,7 +13,10 @@ return new class extends Migration
     {
         Schema::create('stok_masuks', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_bahan');
+            $table->decimal('jumlah_masuk', 10, 2);
             $table->timestamps();
+            $table->foreign('id_bahan')->references('id_bahan')->on('bahans')->cascadeOnDelete();
         });
     }
 

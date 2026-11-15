@@ -13,6 +13,9 @@ return new class extends Migration
     {
         Schema::create('pesanans', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('nama_pelanggan');
+            $table->decimal('total_harga', 10, 2);
             $table->timestamps();
         });
     }
