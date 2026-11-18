@@ -5,39 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Login Staf - Kedai Kopi Senja</title>
     @vite(['resources/css/app.css'])
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
 </head>
-<body class="bg-light d-flex align-items-center justify-content-center vh-100">
-    <div class="card shadow-sm p-4" style="width: 100%; max-width: 400px;">
-        <div class="text-center mb-4">
-            <h3 class="fw-bold">KEDAI KOPI SENJA</h3>
-            <p class="text-muted small">Silakan login menggunakan akun yang sudah tersedia</p>
-        </div>
-
-        @if ($errors->any())
-            <div class="alert alert-danger py-2 small">
-                <ul class="mb-0 ps-3">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
+<body class="login-body">
+    <main class="login-layout">
+        <section class="login-story">
+            <a class="login-brand" href="{{ url('/') }}"><span class="brand-mark"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></span><span>Kedai Kopi <strong>Senja</strong></span></a>
+            <div class="login-story-copy">
+                <div class="eyebrow">SENJA DIMULAI DARI SINI</div>
+                <h1>Ruang kerja yang hangat, pelayanan yang berkesan.</h1>
+                <div class="login-role-list">
+                </div>
             </div>
-        @endif
+            <span class="login-footer-note">KEDAI KOPI SENJA <span>·</span> SISTEM OPERASIONAL</span>
+        </section>
+        <section class="login-panel">
+            <div class="login-card">
+                <div class="login-heading">
+                    <div class="eyebrow">SELAMAT DATANG</div>
+                    <h2>Masuk ke akun</h2>
+                    <p>Gunakan username dan password yang terdaftar.</p>
+                </div>
 
-        <form action="{{ route('login') }}" method="POST">
-            @csrf
-            
-            <div class="mb-3">
-                <label for="username" class="form-label">Username</label>
-                <input type="text" class="form-control" id="username" name="username" value="{{ old('username') }}" required autofocus placeholder="Masukkan username...">
+                @if ($errors->any())
+                    <div class="alert alert-danger py-2 small" role="alert">
+                        <ul class="mb-0 ps-3">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <form action="{{ route('login') }}" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <div class="input-icon-wrap"><i class="bi bi-person" aria-hidden="true"></i><input type="text" class="form-control" id="username" name="username" value="{{ old('username') }}" required autofocus autocomplete="username" placeholder="Masukkan username..."></div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password</label>
+                        <div class="input-icon-wrap"><i class="bi bi-lock" aria-hidden="true"></i><input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" placeholder="Masukkan password..."></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-3"><span>Masuk</span><i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></button>
+                </form>
+                <p class="login-help"><i class="bi bi-shield-lock" aria-hidden="true"></i> Hanya akun Manajer dan Kasir yang dapat masuk.</p>
             </div>
-
-            <div class="mb-3">
-                <label for="password" class="form-label">Password</label>
-                <input type="password" class="form-control" id="password" name="password" required placeholder="Masukkan password...">
-            </div>
-
-            <button type="submit" class="btn btn-dark w-100 py-2">Masuk</button>
-        </form>
-    </div>
+        </section>
+    </main>
 </body>
 </html>

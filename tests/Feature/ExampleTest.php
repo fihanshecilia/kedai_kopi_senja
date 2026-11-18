@@ -14,6 +14,11 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertRedirect('/login');
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Masuk ke akun')
+            ->assertSee('Manajer / Admin')
+            ->assertSee('Kasir');
     }
 }

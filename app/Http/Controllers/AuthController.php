@@ -12,24 +12,26 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function Login(Request $request)
+    public function login(Request $request)
     {
         $credentials = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required'],
         ]);
-        if (Auth::attempt($credentials)){
+        if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
             $user = Auth::user();
-            if ($user->role === 'manajer'){
-                return redirect()->intended('/manajer/dashboard');
-            } elseif ($user->role === 'kasir'){
-                return redirect()->intended('/kasir/dashboard');
+            if ($user->role === 'manajer') {
+                return redirect()->route('manajer.menu.index');
             }
-            return redirect()->intended('/');
+            if ($user->role === 'kasir') {
+                return redirect()->route('kasir.pesanan.index');
+            }
+            Auth::logout();
         }
+
         return back()->withErrors([
-            'username' => 'Username atau password yang Anda masukkan salah.',
+            'username' => 'Username atau password salah.',
         ])->onlyInput('username');
     }
 
@@ -38,6 +40,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect('/login');
     }
 }

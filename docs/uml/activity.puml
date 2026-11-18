@@ -1,0 +1,66 @@
+@startuml
+title Aktivitas Operasional Kedai Kopi Senja
+
+|Pengguna|
+start
+:Login sesuai role;
+|Sistem|
+if (Autentikasi valid?) then (Ya)
+  if (Role?) then (Manajer)
+    |Manajer|
+    :Kelola menu, bahan, resep, stok minimum;
+    :Catat stok masuk atau minta sinkronisasi harga;
+    :Tinjau laporan penjualan, bahan menipis, HPP dan margin;
+    |Sistem|
+    :Validasi hak akses dan simpan perubahan;
+  elseif (Kasir)
+    |Kasir|
+    :Lihat menu dan ketersediaan;
+    :Pilih item, porsi, dan metode pembayaran;
+    |Sistem|
+    :Validasi menu aktif, resep, dan kebutuhan stok gabungan;
+    if (Semua bahan tersedia?) then (Ya)
+      :Simpan snapshot harga dan total;
+      :Reservasikan stok untuk pesanan Baru;
+      |Kasir|
+      :Tinjau struk pesanan;
+      if (Pesanan diproses?) then (Ya)
+        |Sistem|
+        :Kurangi stok fisik dan lepaskan reservasi satu kali;
+        |Kasir|
+        :Ubah status Baru menjadi Diproses;
+        :Ubah status Diproses menjadi Selesai;
+      else (Tidak)
+        :Batalkan pesanan Baru;
+        |Sistem|
+        :Lepaskan reservasi tanpa mengubah stok fisik;
+      endif
+    else (Tidak)
+      :Tampilkan alasan penolakan;
+    endif
+  else (Pelanggan)
+    |Pelanggan|
+    :Daftar atau login melalui aplikasi;
+    :Lihat menu;
+    :Pilih item, porsi, meja 1-10, dan pembayaran;
+    |Sistem|
+    :Validasi role, meja, status pesanan aktif, resep, dan stok;
+    if (Pesanan valid?) then (Ya)
+      :Simpan pesanan dan snapshot harga;
+      :Reservasikan stok;
+      |Pelanggan|
+      :Lihat status dan struk pesanan sendiri;
+      note right
+        Pelanggan tidak dapat mengubah status
+        atau membatalkan pesanan.
+      end note
+    else (Tidak)
+      :Tolak transaksi dan kembalikan alasan;
+    endif
+  endif
+else (Tidak)
+  :Tolak login dengan pesan umum;
+endif
+|Sistem|
+stop
+@enduml

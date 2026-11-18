@@ -10,6 +10,13 @@ class Resep extends Model
     protected $primaryKey = 'id_resep';
     protected $guarded = [];
 
+    protected function casts(): array
+    {
+        return [
+            'status_aktif' => 'boolean',
+        ];
+    }
+
     public function menu()
     {
         return $this->belongsTo(Menu::class, 'id_menu', 'id_menu');

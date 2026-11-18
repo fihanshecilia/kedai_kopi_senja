@@ -10,6 +10,13 @@ class Menu extends Model
     protected $primaryKey = 'id_menu';
     protected $guarded = [];
 
+    protected function casts(): array
+    {
+        return [
+            'status_aktif' => 'boolean',
+        ];
+    }
+
     public function reseps()
     {
         return $this->hasMany(Resep::class, 'id_menu', 'id_menu');

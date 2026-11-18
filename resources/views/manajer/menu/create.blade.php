@@ -20,30 +20,22 @@
                             <label class="form-label">Kategori</label>
                             <select name="kategori" class="form-select" required>
                                 <option value="">Pilih Kategori...</option>
-                                <option value="Kopi">Kopi</option>
-                                <option value="Non Kopi">Non Kopi</option>
-                                <option value="Makanan">Makanan</option>
+                                @foreach ($categories as $category)
+                                    <option value="{{ $category }}" @selected(old('kategori') === $category)>{{ $category }}</option>
+                                @endforeach
                             </select>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Harga Jual</label>
-                            <input type="number" name="harga_jual" class="form-control" required value="{{ old('harga_jual') }}">
+                            <input type="number" name="harga_jual" class="form-control" min="1" step="0.01" required value="{{ old('harga_jual') }}">
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Status Aktif</label>
                             <select name="status_aktif" class="form-select" required>
-                                <option value="1">Aktif</option>
+                                <option value="1" selected>Aktif</option>
                                 <option value="0">Nonaktif</option>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Ketersediaan</label>
-                            <select name="status_ketersediaan" class="form-select" required>
-                                <option value="tersedia">Tersedia</option>
-                                <option value="habis">Habis</option>
                             </select>
                         </div>
 

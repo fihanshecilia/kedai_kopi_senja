@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'supplier' => [
+        'price_endpoint' => env('SUPPLIER_PRICE_ENDPOINT'),
+        'api_key' => env('SUPPLIER_API_KEY'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

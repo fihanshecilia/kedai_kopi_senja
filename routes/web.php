@@ -1,32 +1,48 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\BerandaController;
-use App\Http\Controllers\MenuController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\Manajer\DashboardController as ManajerDashboardController;
-use App\Http\Controllers\Kasir\DashboardController as KasirDashboardController;
-use App\Http\Controllers\BahanController;   
+use App\Http\Controllers\BahanController;
+use App\Http\Controllers\Kasir\PelangganController;
+use App\Http\Controllers\Kasir\PesananController;
+use App\Http\Controllers\MenuController;
+use App\Http\Controllers\StaffAccountController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-Route::get('/', [BerandaController::class, 'index']);
-Route::get('/beranda', [BerandaController::class, 'index']);
+Route::redirect('/', '/login');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/manajer/dashboard', [ManajerDashboardController::class, 'index'])->name('manajer.dashboard');
-    Route::get('/kasir/dashboard', [KasirDashboardController::class, 'index'])->name('kasir.dashboard');
+    Route::post('/password', [StaffAccountController::class, 'updatePassword'])->name('password.update');
 
-    Route::get('/manajer/menu', [MenuController::class, 'index'])->name('manajer.menu.index');
-    Route::get('/manajer/menu/create', [MenuController::class, 'create'])->name('manajer.menu.create');
-    Route::post('/manajer/menu', [MenuController::class, 'store'])->name('manajer.menu.store');
-    Route::get('/manajer/menu/{id}/edit', [MenuController::class, 'edit'])->name('manajer.menu.edit');
-    Route::put('/manajer/menu/{id}', [MenuController::class, 'update'])->name('manajer.menu.update');
-    Route::delete('/manajer/menu/{id}', [MenuController::class, 'destroy'])->name('manajer.menu.destroy');
+    Route::middleware('role:manajer')->prefix('manajer')->name('manajer.')->group(function () {
+        Route::resource('menu', MenuController::class)->except(['show']);
+        Route::patch('/menu/{menu}/status', [MenuController::class, 'toggleStatus'])->name('menu.status');
+        Route::get('/bahan', [BahanController::class, 'index'])->name('bahan.index');
+        Route::get('/bahan/create', [BahanController::class, 'create'])->name('bahan.create');
+        Route::post('/bahan', [BahanController::class, 'store'])->name('bahan.store');
+        Route::get('/bahan/{bahan}/edit', [BahanController::class, 'edit'])->name('bahan.edit');
+        Route::put('/bahan/{bahan}', [BahanController::class, 'update'])->name('bahan.update');
+        Route::delete('/bahan/{bahan}', [BahanController::class, 'destroy'])->name('bahan.destroy');
+        Route::patch('/bahan/{bahan}/status', [BahanController::class, 'toggleStatus'])->name('bahan.status');
+        Route::post('/stok-masuk', [BahanController::class, 'stockIn'])->name('stok-masuk.store');
+        Route::get('/resep', [BahanController::class, 'recipes'])->name('resep.index');
+        Route::post('/resep', [BahanController::class, 'storeRecipe'])->name('resep.store');
+        Route::delete('/resep/{resep}', [BahanController::class, 'destroyRecipe'])->name('resep.destroy');
+        Route::patch('/resep/{resep}/status', [BahanController::class, 'toggleRecipeStatus'])->name('resep.status');
+        Route::get('/laporan', [BahanController::class, 'reports'])->name('laporan');
+        Route::post('/sinkronisasi-harga', [BahanController::class, 'syncPrices'])->name('harga.sync');
+    });
 
-    Route::get('/manajer/bahan', [BahanController::class, 'index'])->name('manajer.bahan.index');
-    Route::get('/manajer/bahan/create', [BahanController::class, 'create'])->name('manajer.bahan.create');
-    Route::post('/manajer/bahan', [BahanController::class, 'store'])->name('manajer.bahan.store');
+    Route::middleware('role:kasir')->prefix('kasir')->name('kasir.')->group(function () {
+        Route::get('/pesanan', [PesananController::class, 'index'])->name('pesanan.index');
+        Route::post('/pesanan', [PesananController::class, 'store'])->name('pesanan.store');
+        Route::get('/pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
+        Route::patch('/pesanan/{pesanan}/status', [PesananController::class, 'updateStatus'])->name('pesanan.status');
+        Route::get('/pelanggan', [PelangganController::class, 'index'])->name('pelanggan.index');
+        Route::get('/pelanggan/{pelanggan}', [PelangganController::class, 'show'])->name('pelanggan.show');
+        Route::post('/reset-password-pelanggan', [StaffAccountController::class, 'resetCustomerPassword'])->name('pelanggan.password.reset');
+    });
 });

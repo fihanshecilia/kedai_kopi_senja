@@ -1,24 +1,26 @@
-<!DOCTYPE html>
-<html lang="id">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Manajemen Menu</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    </head>
-<body class="bg-light">
-    <div class="container mt-5">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>Daftar Menu - Kedai Kopi Senja</h2>
-            <a href="{{ route('manajer.menu.create') }}" class="btn btn-dark btn-sm">+ Tambah Menu</a>
+@extends('layouts.app')
+
+@section('title', 'Manajemen Menu')
+
+@section('content')
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div><div class="eyebrow">KATALOG PRODUK</div><h1 class="h3 mb-0">Manajemen Menu</h1></div>
+            <a href="{{ route('manajer.menu.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Tambah Menu</a>
         </div>
 
-        @if (session('success'))
-            <div class="alert alert-success py-2">{{ session('success') }}</div>
-        @endif
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-4"><div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <span class="stat-icon"><i class="bi bi-grid" aria-hidden="true"></i></span>
+                <div><div class="text-muted small">Menu terdaftar</div><div class="fs-4 fw-semibold">{{ $menus->total() }}</div></div>
+            </div></div></div>
+            <div class="col-sm-6 col-xl-8"><div class="card note-card h-100"><div class="card-body d-flex align-items-center">
+                <div><div class="text-muted small">Katalog kedai</div><div class="fw-semibold">Perubahan menu akan langsung tersedia pada pemesanan Kasir.</div></div>
+            </div></div></div>
+        </div>
 
         <div class="card shadow-sm border-0">
             <div class="card-body">
+                <div class="table-responsive">
                 <table class="table table-bordered table-striped align-middle">
                     <thead class="table-dark">
                         <tr>
@@ -50,11 +52,15 @@
                             </td>
                             <td class="text-center">
                                 <a href="{{ route('manajer.menu.edit', $menu->id_menu) }}" class="btn btn-sm btn-warning">Edit</a>
-
-                                <form action="{{ route('manajer.menu.destroy', $menu->id_menu) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus menu ini?')">
+                                <form action="{{ route('manajer.menu.status', $menu) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button class="btn btn-sm btn-outline-secondary">{{ $menu->status_aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                </form>
+                                <form action="{{ route('manajer.menu.destroy', $menu) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data ini?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                                    <button class="btn btn-sm btn-outline-danger">Hapus</button>
                                 </form>
                             </td>
                         </tr>
@@ -65,12 +71,10 @@
                         @endforelse 
                     </tbody>
                 </table>
-                <div class="d-flex justify-content-end">
-                    {{ $menus->links() }}
+                </div>
+                <div class="table-pagination">
+                    {{ $menus->onEachSide(1)->links('pagination::bootstrap-5') }}
                 </div>
             </div>
         </div>
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+@endsection
