@@ -966,4 +966,13 @@ a:hover {
         border: 0;
         box-shadow: none;
     }
+    
+    .sidebar-logo {
+        width: 180px;
+        height: 65px;
+        object-fit: contain;
+        object-position: left center;
+        display: block;
+    }
 }
+

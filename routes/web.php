@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -5,6 +6,7 @@ use App\Http\Controllers\BahanController;
 use App\Http\Controllers\Kasir\PesananController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\StaffAccountController;
+use App\Http\Controllers\CsvImportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -46,6 +48,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/laporan', [BahanController::class, 'reports'])->name('laporan');
 
         Route::post('/sinkronisasi-harga', [BahanController::class, 'syncPrices'])->name('harga.sync');
+
+        Route::get('/import-csv', [CsvImportController::class, 'index'])
+            ->name('import-csv.index');
+
+        Route::get('/import-csv/template/{type}', [CsvImportController::class, 'template'])
+            ->name('import-csv.template');
+
+        Route::post('/import-csv/{type}', [CsvImportController::class, 'upload'])
+            ->name('import-csv.upload');
     });
 
     Route::middleware('role:kasir')->prefix('kasir')->name('kasir.')->group(function () {

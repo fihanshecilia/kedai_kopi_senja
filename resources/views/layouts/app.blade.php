@@ -20,6 +20,10 @@
                 <a class="sidebar-link {{ request()->routeIs('manajer.menu.*') ? 'active' : '' }}" href="{{ route('manajer.menu.index') }}"><i class="bi bi-grid" aria-hidden="true"></i><span>Manajemen Menu</span></a>
                 <a class="sidebar-link {{ request()->routeIs('manajer.bahan.*', 'manajer.stok-masuk.*', 'manajer.harga.*') ? 'active' : '' }}" href="{{ route('manajer.bahan.index') }}"><i class="bi bi-box-seam" aria-hidden="true"></i><span>Bahan &amp; Stok</span></a>
                 <a class="sidebar-link {{ request()->routeIs('manajer.resep.*') ? 'active' : '' }}" href="{{ route('manajer.resep.index') }}"><i class="bi bi-journal-text" aria-hidden="true"></i><span>Resep</span></a>
+                <a class="sidebar-link {{ request()->routeIs('manajer.import-csv.*') ? 'active' : '' }}" href="{{ route('manajer.import-csv.index') }}">
+    <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+    <span>Import CSV</span>
+</a>
                 <a class="sidebar-link {{ request()->routeIs('manajer.laporan') ? 'active' : '' }}" href="{{ route('manajer.laporan') }}"><i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Laporan &amp; HPP</span></a>
             @elseif (Auth::user()->role === 'kasir')
                 <a class="sidebar-link {{ request()->routeIs('kasir.pesanan.*') ? 'active' : '' }}" href="{{ route('kasir.pesanan.index') }}"><i class="bi bi-receipt" aria-hidden="true"></i><span>Pemesanan</span></a>
@@ -41,9 +45,10 @@
         <main class="app-main">
             <header class="mobile-topbar">
                 <a class="brand-lockup" href="{{ Auth::user()->role === 'manajer' ? route('manajer.menu.index') : route('kasir.pesanan.index') }}">
-                    <span class="brand-mark"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></span>
-                    <span><strong>Kedai Kopi</strong><small>Senja</small></span>
-                </a>
+    <img src="{{ asset('images/logo_kedai.png') }}"
+         alt="Kedai Kopi Senja"
+         class="sidebar-logo">
+</a>
                 <div class="d-flex align-items-center gap-1">
                     <button class="btn btn-profile" type="button" data-bs-toggle="modal" data-bs-target="#profile-modal" aria-label="Buka profil"><i class="bi bi-person-gear" aria-hidden="true"></i></button>
                     <form action="{{ route('logout') }}" method="POST">
