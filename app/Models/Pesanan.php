@@ -10,11 +10,6 @@ class Pesanan extends Model
 
     protected $guarded = [];
 
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
-
     public function detailPesanans()
     {
         return $this->hasMany(DetailPesanan::class, 'id_pesanan', 'id');

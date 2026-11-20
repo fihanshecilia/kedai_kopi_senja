@@ -11,7 +11,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
-    'name', 'username', 'nomor_hp', 'password', 'role', 'must_change_password',
+    'name', 'username', 'password', 'role',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -28,7 +28,6 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
-            'must_change_password' => 'boolean',
         ];
     }
 

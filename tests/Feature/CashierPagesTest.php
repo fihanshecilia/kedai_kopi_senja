@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ApiToken;
 use App\Models\Bahan;
 use App\Models\Menu;
 use App\Models\Pesanan;
@@ -13,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class CashierPagesTest extends TestCase
@@ -40,13 +40,13 @@ class CashierPagesTest extends TestCase
             'metode_pembayaran' => 'tunai',
         ])->assertRedirect('/kasir/pesanan')->assertSessionHasErrors('items');
         $this->post('/kasir/pesanan', [
-            'nama_pelanggan' => 'Pelanggan Walk In',
+            'nama_pelanggan' => 'Pesanan Walk In',
             'items' => [['id_menu' => $menu->id_menu, 'jumlah' => 2]],
             'metode_pembayaran' => 'qris',
         ])->assertRedirect();
 
         $order = Pesanan::with('detailPesanans')->latest('id')->firstOrFail();
-        $this->assertSame('Pelanggan Walk In', $order->nama_pelanggan);
+        $this->assertSame('Pesanan Walk In', $order->nama_pelanggan);
         $this->assertSame('qris', $order->metode_pembayaran);
         $this->assertEquals(20000, $order->subtotal);
         $this->assertEquals(23100, $order->total_harga);
@@ -54,7 +54,7 @@ class CashierPagesTest extends TestCase
 
         $this->get('/kasir/pesanan?status=baru&q='.$order->id)
             ->assertOk()
-            ->assertSee('Pelanggan Walk In');
+            ->assertSee('Pesanan Walk In');
         $this->get("/kasir/pesanan/{$order->id}")
             ->assertOk()
             ->assertSee('Cetak struk')
@@ -83,52 +83,19 @@ class CashierPagesTest extends TestCase
         Auth::logout();
         Auth::login($this->manager());
         $this->get('/kasir/pesanan')->assertForbidden();
-        $this->get('/kasir/pelanggan')->assertForbidden();
     }
 
-    public function test_cashier_can_search_customers_view_orders_and_reset_customer_password(): void
+    public function test_customer_and_api_features_are_removed(): void
     {
-        $cashier = $this->cashier();
-        $customer = User::create([
-            'name' => 'Pelanggan Senja',
-            'nomor_hp' => '081234567890',
-            'password' => 'password-lama',
-            'role' => 'pelanggan',
-        ]);
-        $order = Pesanan::create([
-            'user_id' => $customer->id,
-            'nama_pelanggan' => $customer->name,
-            'total_harga' => 10000,
-            'status' => 'selesai',
-            'subtotal' => 9000,
-            'service' => 450,
-            'pajak' => 550,
-            'sumber' => 'pelanggan',
-        ]);
-        ApiToken::create([
-            'user_id' => $customer->id,
-            'token_hash' => hash('sha256', 'active-customer-token'),
-            'expires_at' => now()->addDay(),
-        ]);
-        Auth::login($cashier);
+        Auth::login($this->cashier());
 
-        $this->get('/kasir/pelanggan?q=081234567890')
-            ->assertOk()
-            ->assertSee('Pelanggan Senja')
-            ->assertSee('Detail pelanggan');
-        $this->get("/kasir/pelanggan/{$customer->id}")
-            ->assertOk()
-            ->assertSee('MANAJEMEN PELANGGAN')
-            ->assertSee('081234567890')
-            ->assertSee('Aktif')
-            ->assertSee("#{$order->id}")
-            ->assertSee('Reset password pelanggan');
-        $this->post('/kasir/reset-password-pelanggan', ['nomor_hp' => $customer->nomor_hp])
-            ->assertRedirect()
-            ->assertSessionHas('temporary_password');
-        $this->assertTrue($customer->fresh()->must_change_password);
-        $this->assertTrue(Hash::check(session('temporary_password'), $customer->fresh()->password));
-        $this->assertDatabaseMissing('api_tokens', ['user_id' => $customer->id]);
+        $this->get('/kasir/pelanggan')->assertNotFound();
+        $this->postJson('/api/customer/login')->assertNotFound();
+        $this->assertFalse(Schema::hasTable('api_tokens'));
+        $this->assertFalse(Schema::hasColumn('users', 'nomor_hp'));
+        $this->assertFalse(Schema::hasColumn('users', 'must_change_password'));
+        $this->assertFalse(Schema::hasColumn('pesanans', 'user_id'));
+        $this->assertFalse(Schema::hasColumn('pesanans', 'nomor_meja'));
     }
 
     public function test_cashier_can_change_password_from_profile_and_validation_is_enforced(): void

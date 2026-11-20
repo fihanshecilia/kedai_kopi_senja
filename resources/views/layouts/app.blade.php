@@ -23,7 +23,6 @@
                 <a class="sidebar-link {{ request()->routeIs('manajer.laporan') ? 'active' : '' }}" href="{{ route('manajer.laporan') }}"><i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Laporan &amp; HPP</span></a>
             @elseif (Auth::user()->role === 'kasir')
                 <a class="sidebar-link {{ request()->routeIs('kasir.pesanan.*') ? 'active' : '' }}" href="{{ route('kasir.pesanan.index') }}"><i class="bi bi-receipt" aria-hidden="true"></i><span>Pemesanan</span></a>
-                <a class="sidebar-link {{ request()->routeIs('kasir.pelanggan.*') ? 'active' : '' }}" href="{{ route('kasir.pelanggan.index') }}"><i class="bi bi-people" aria-hidden="true"></i><span>Data Pelanggan</span></a>
             @endif
             </nav>
             <div class="sidebar-footer">
@@ -61,7 +60,6 @@
                     <a class="{{ request()->routeIs('manajer.laporan') ? 'active' : '' }}" href="{{ route('manajer.laporan') }}">Laporan</a>
                 @elseif (Auth::user()->role === 'kasir')
                     <a class="{{ request()->routeIs('kasir.pesanan.*') ? 'active' : '' }}" href="{{ route('kasir.pesanan.index') }}">Pemesanan</a>
-                    <a class="{{ request()->routeIs('kasir.pelanggan.*') ? 'active' : '' }}" href="{{ route('kasir.pelanggan.index') }}">Pelanggan</a>
                 @endif
             </div>
             <div class="app-content">
@@ -97,5 +95,6 @@
         </div>
     </div>
     @vite(['resources/js/app.js'])
+    @stack('scripts')
 </body>
 </html>

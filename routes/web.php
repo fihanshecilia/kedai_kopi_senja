@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanController;
-use App\Http\Controllers\Kasir\PelangganController;
 use App\Http\Controllers\Kasir\PesananController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\StaffAccountController;
@@ -18,8 +17,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/password', [StaffAccountController::class, 'updatePassword'])->name('password.update');
 
     Route::middleware('role:manajer')->prefix('manajer')->name('manajer.')->group(function () {
+
         Route::resource('menu', MenuController::class)->except(['show']);
         Route::patch('/menu/{menu}/status', [MenuController::class, 'toggleStatus'])->name('menu.status');
+
         Route::get('/bahan', [BahanController::class, 'index'])->name('bahan.index');
         Route::get('/bahan/create', [BahanController::class, 'create'])->name('bahan.create');
         Route::post('/bahan', [BahanController::class, 'store'])->name('bahan.store');
@@ -27,12 +28,23 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/bahan/{bahan}', [BahanController::class, 'update'])->name('bahan.update');
         Route::delete('/bahan/{bahan}', [BahanController::class, 'destroy'])->name('bahan.destroy');
         Route::patch('/bahan/{bahan}/status', [BahanController::class, 'toggleStatus'])->name('bahan.status');
+
         Route::post('/stok-masuk', [BahanController::class, 'stockIn'])->name('stok-masuk.store');
+
         Route::get('/resep', [BahanController::class, 'recipes'])->name('resep.index');
         Route::post('/resep', [BahanController::class, 'storeRecipe'])->name('resep.store');
+
         Route::delete('/resep/{resep}', [BahanController::class, 'destroyRecipe'])->name('resep.destroy');
         Route::patch('/resep/{resep}/status', [BahanController::class, 'toggleRecipeStatus'])->name('resep.status');
+
+        Route::patch('/resep/menu/{menu}/status', [BahanController::class, 'toggleMenuRecipeStatus'])
+            ->name('resep.menu.status');
+
+        Route::delete('/resep/menu/{menu}', [BahanController::class, 'destroyMenuRecipe'])
+            ->name('resep.menu.destroy');
+
         Route::get('/laporan', [BahanController::class, 'reports'])->name('laporan');
+
         Route::post('/sinkronisasi-harga', [BahanController::class, 'syncPrices'])->name('harga.sync');
     });
 
@@ -41,8 +53,5 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/pesanan', [PesananController::class, 'store'])->name('pesanan.store');
         Route::get('/pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
         Route::patch('/pesanan/{pesanan}/status', [PesananController::class, 'updateStatus'])->name('pesanan.status');
-        Route::get('/pelanggan', [PelangganController::class, 'index'])->name('pelanggan.index');
-        Route::get('/pelanggan/{pelanggan}', [PelangganController::class, 'show'])->name('pelanggan.show');
-        Route::post('/reset-password-pelanggan', [StaffAccountController::class, 'resetCustomerPassword'])->name('pelanggan.password.reset');
     });
 });

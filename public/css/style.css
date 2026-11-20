@@ -585,32 +585,6 @@ a:hover {
     margin-bottom: 10px;
 }
 
-.customer-profile-card {
-    background: linear-gradient(115deg, #fffdf9, #f8f2e9);
-}
-
-.customer-avatar {
-    display: grid;
-    width: 68px;
-    height: 68px;
-    flex: 0 0 68px;
-    place-items: center;
-    border: 1px solid #e8d5c1;
-    border-radius: 20px;
-    color: #714a2d;
-    background: #f0dfcc;
-    font-size: 25px;
-    font-weight: 700;
-}
-
-.customer-profile-info {
-    min-width: 0;
-}
-
-.reset-password-card {
-    border-color: #efdfd8;
-}
-
 .modal-header,
 .modal-footer {
     border-color: var(--line);

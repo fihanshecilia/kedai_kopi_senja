@@ -6,7 +6,6 @@ use App\Models\Bahan;
 use App\Models\Menu;
 use App\Models\Pesanan;
 use App\Models\Resep;
-use App\Models\User;
 use App\Services\OrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +18,12 @@ class OrderWorkflowTest extends TestCase
 
     public function test_combined_order_reserves_stock_until_processing(): void
     {
-        [$customer, $coffee, $tea, $coffeeBeans, $milk, $teaLeaves] = $this->catalog(100, 500);
+        [$coffee, $tea, $coffeeBeans, $milk, $teaLeaves] = $this->catalog(100, 500);
 
-        $order = app(OrderService::class)->create($customer, [
+        $order = app(OrderService::class)->create([
             ['id_menu' => $coffee->id_menu, 'jumlah' => 2],
             ['id_menu' => $tea->id_menu, 'jumlah' => 1],
-        ], 'qris', 4);
+        ], 'qris');
 
         $this->assertSame('baru', $order->status);
         $this->assertEquals(55000, $order->subtotal);
@@ -50,20 +49,20 @@ class OrderWorkflowTest extends TestCase
 
     public function test_cancel_releases_reservations_and_cannot_cancel_processed_orders(): void
     {
-        [$customer, $coffee, , $beans] = $this->catalog(100, 500);
+        [$coffee, , $beans] = $this->catalog(100, 500);
         $orders = app(OrderService::class);
-        $order = $orders->create($customer, [
+        $order = $orders->create([
             ['id_menu' => $coffee->id_menu, 'jumlah' => 2],
-        ], 'tunai', 2);
+        ], 'tunai');
 
         $orders->advance($order, 'cancel');
         $this->assertSame('dibatalkan', $order->fresh()->status);
         $this->assertEquals(0, $beans->fresh()->stok_direservasi);
         $this->assertEquals(100, $beans->fresh()->stok);
 
-        $anotherOrder = $orders->create($customer, [
+        $anotherOrder = $orders->create([
             ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
-        ], 'tunai', 2);
+        ], 'tunai');
         $orders->advance($anotherOrder, 'process');
 
         $this->expectException(ValidationException::class);
@@ -72,13 +71,13 @@ class OrderWorkflowTest extends TestCase
 
     public function test_combined_requirements_reject_atomically_when_stock_is_insufficient(): void
     {
-        [$customer, $coffee, $tea, $beans] = $this->catalog(4, 500);
+        [$coffee, $tea, $beans] = $this->catalog(4, 500);
 
         try {
-            app(OrderService::class)->create($customer, [
+            app(OrderService::class)->create([
                 ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
                 ['id_menu' => $tea->id_menu, 'jumlah' => 1],
-            ], 'tunai', 1);
+            ], 'tunai');
             $this->fail('The combined ingredient requirement should have failed.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('order', $exception->errors());
@@ -90,27 +89,13 @@ class OrderWorkflowTest extends TestCase
         $this->assertSame('habis', $tea->fresh()->status_ketersediaan);
     }
 
-    public function test_customer_cannot_have_two_new_orders_at_once(): void
-    {
-        [$customer, $coffee] = $this->catalog(100, 500);
-        $orders = app(OrderService::class);
-        $orders->create($customer, [
-            ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
-        ], 'tunai', 1);
-
-        $this->expectException(ValidationException::class);
-        $orders->create($customer, [
-            ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
-        ], 'tunai', 1);
-    }
-
     public function test_order_status_cannot_skip_a_step_or_move_backwards(): void
     {
-        [$customer, $coffee] = $this->catalog(100, 500);
+        [$coffee] = $this->catalog(100, 500);
         $orders = app(OrderService::class);
-        $order = $orders->create($customer, [
+        $order = $orders->create([
             ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
-        ], 'tunai', 1);
+        ], 'tunai');
 
         try {
             $orders->advance($order, 'complete');
@@ -129,7 +114,7 @@ class OrderWorkflowTest extends TestCase
 
     public function test_order_rejects_inactive_recipe_or_ingredient(): void
     {
-        [$customer, $coffee, , $beans] = $this->catalog(100, 500);
+        [$coffee, , $beans] = $this->catalog(100, 500);
         $orders = app(OrderService::class);
         $recipe = $coffee->reseps()->firstOrFail();
 
@@ -137,9 +122,9 @@ class OrderWorkflowTest extends TestCase
         $orders->refreshMenuAvailability();
         $this->assertSame('habis', $coffee->fresh()->status_ketersediaan);
         try {
-            $orders->create($customer, [
+            $orders->create([
                 ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
-            ], 'tunai', 1);
+            ], 'tunai');
             $this->fail('An incomplete recipe must not be used for an order.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('order', $exception->errors());
@@ -150,9 +135,9 @@ class OrderWorkflowTest extends TestCase
         $orders->refreshMenuAvailability();
         $this->assertSame('habis', $coffee->fresh()->status_ketersediaan);
         try {
-            $orders->create($customer, [
+            $orders->create([
                 ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
-            ], 'tunai', 1);
+            ], 'tunai');
             $this->fail('An inactive ingredient must not be used for an order.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('order', $exception->errors());
@@ -164,12 +149,6 @@ class OrderWorkflowTest extends TestCase
 
     private function catalog(float $beanStock, float $milkStock): array
     {
-        $customer = User::create([
-            'name' => 'Pelanggan Uji',
-            'nomor_hp' => '081234567890',
-            'password' => 'password-test',
-            'role' => 'pelanggan',
-        ]);
         $beans = $this->ingredient('Biji Kopi', $beanStock);
         $milk = $this->ingredient('Susu', $milkStock);
         $teaLeaves = $this->ingredient('Daun Teh', 100);
@@ -181,7 +160,7 @@ class OrderWorkflowTest extends TestCase
         Resep::create(['id_menu' => $tea->id_menu, 'id_bahan' => $beans->id_bahan, 'takaran' => 5]);
         Resep::create(['id_menu' => $tea->id_menu, 'id_bahan' => $teaLeaves->id_bahan, 'takaran' => 3]);
 
-        return [$customer, $coffee, $tea, $beans, $milk, $teaLeaves];
+        return [$coffee, $tea, $beans, $milk, $teaLeaves];
     }
 
     private function ingredient(string $name, float $stock): Bahan

@@ -8,28 +8,17 @@ use App\Models\Menu;
 use App\Models\Pesanan;
 use App\Models\PesananBahan;
 use App\Models\Resep;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
     public function create(
-        ?User $actor,
         array $items,
         string $paymentMethod,
-        ?int $tableNumber,
-        ?string $customerName = null,
+        ?string $orderName = null,
     ): Pesanan {
-        $result = DB::transaction(function () use ($actor, $items, $paymentMethod, $tableNumber, $customerName) {
-            if ($actor?->role === 'pelanggan') {
-                User::query()->lockForUpdate()->findOrFail($actor->id);
-
-                if (Pesanan::where('user_id', $actor->id)->where('status', 'baru')->exists()) {
-                    return ['error' => 'Anda sudah memiliki pesanan yang masih berstatus Baru.'];
-                }
-            }
-
+        $result = DB::transaction(function () use ($items, $paymentMethod, $orderName) {
             $quantities = collect($items)->mapWithKeys(fn ($item) => [
                 (int) $item['id_menu'] => (int) $item['jumlah'],
             ]);
@@ -114,18 +103,14 @@ class OrderService
             $tax = round(($subtotal + $service) * 0.10, 2);
 
             $order = Pesanan::create([
-                'user_id' => $actor?->role === 'pelanggan' ? $actor->id : null,
-                'nama_pelanggan' => $actor?->role === 'pelanggan'
-                    ? $actor->name
-                    : ($customerName ?: 'Pelanggan'),
+                'nama_pelanggan' => $orderName ?: 'Pesanan Kasir',
                 'total_harga' => $subtotal + $service + $tax,
                 'status' => 'baru',
-                'nomor_meja' => $tableNumber,
                 'metode_pembayaran' => $paymentMethod,
                 'subtotal' => $subtotal,
                 'service' => $service,
                 'pajak' => $tax,
-                'sumber' => $actor?->role === 'pelanggan' ? 'pelanggan' : 'kasir',
+                'sumber' => 'kasir',
             ]);
 
             foreach ($quantities as $menuId => $quantity) {

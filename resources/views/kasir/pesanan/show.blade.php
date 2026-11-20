@@ -8,10 +8,10 @@
         <button class="btn btn-outline-secondary" type="button" onclick="window.print()">Cetak struk</button>
     </div>
     <div class="card receipt-card"><div class="card-body">
-        <p><strong>Pelanggan:</strong> {{ $pesanan->nama_pelanggan }}</p>
+        <p><strong>Nama pada pesanan:</strong> {{ $pesanan->nama_pelanggan }}</p>
         <p><strong>Waktu:</strong> {{ $pesanan->created_at->format('d-m-Y H:i') }}</p>
         <p><strong>Status:</strong> {{ ucfirst($pesanan->status) }}</p>
-        <p><strong>Meja:</strong> {{ $pesanan->nomor_meja ?? '-' }} &nbsp; <strong>Pembayaran:</strong> {{ strtoupper($pesanan->metode_pembayaran) }}</p>
+        <p><strong>Pembayaran:</strong> {{ strtoupper($pesanan->metode_pembayaran) }}</p>
         <table class="table"><thead><tr><th>Menu</th><th>Jumlah</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>
             @foreach ($pesanan->detailPesanans as $item)
                 <tr><td>{{ $item->nama_menu }}</td><td>{{ $item->jumlah }}</td><td>Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}</td><td>Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td></tr>
@@ -40,9 +40,6 @@
             </form>
         @endif
         <a class="btn btn-link mt-3" href="{{ route('kasir.pesanan.index') }}">Kembali ke daftar</a>
-        @if ($pesanan->user && $pesanan->user->role === 'pelanggan')
-            <a class="btn btn-link mt-3" href="{{ route('kasir.pelanggan.show', $pesanan->user) }}">Lihat pelanggan</a>
-        @endif
         </div>
     </div></div>
 @endsection

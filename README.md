@@ -7,7 +7,6 @@ Web application Laravel untuk operasional Manajer dan Kasir serta pemrosesan dat
 | Bagian | Status |
 |---|---|
 | Web Manajer dan Kasir | Diimplementasikan |
-| REST API pelanggan | Diimplementasikan |
 | Migration dan database MySQL `db_kedai_kopi_senja` | Sudah dijalankan pada workspace ini |
 | Seeder akun dan data demo | Diimplementasikan; sudah dijalankan dua kali |
 | Sinkronisasi harga dan fallback supplier | Diimplementasikan dan diuji |
@@ -17,19 +16,17 @@ Web application Laravel untuk operasional Manajer dan Kasir serta pemrosesan dat
 ## Teknologi dan arsitektur
 
 - PHP 8.3, Laravel 13, Eloquent ORM.
-- MySQL/MariaDB untuk data aplikasi.
+- MySQL/MariaDB untuk data aplikasi pada port `3307`.
 - Blade, Vite, dan Bootstrap untuk Web.
-- REST API JSON pelanggan menggunakan bearer token acak yang disimpan sebagai SHA-256 hash di database.
 
-Web, API, dan perintah Artisan memakai koneksi default Laravel yang sama dari `.env`.
+Web dan perintah Artisan memakai koneksi default Laravel yang sama dari `.env`.
 
 ## Role
 
 - **Manajer (Web):** menu, bahan, resep, pemrosesan CSV melalui phpMyAdmin dan Artisan, stok minimum, stok masuk, laporan penjualan/bahan menipis/HPP-margin, sinkronisasi harga, ganti password, logout.
-- **Kasir (Web):** daftar menu, pembuatan pesanan, alur status, pembatalan pesanan baru, struk, reset password pelanggan, ganti password, logout.
-- **Pelanggan (API):** registrasi/login nomor HP, melihat menu, membuat pesanan dengan nomor meja 1–10, status dan struk pesanan sendiri, ganti password, logout.
+- **Kasir (Web):** daftar menu, pembuatan pesanan, alur status, pembatalan pesanan baru, struk, ganti password, logout.
 
-Route Web dipisahkan dengan middleware `role:manajer` dan `role:kasir`. API mengautentikasi pelanggan menggunakan bearer token dan mengikat akses pesanan ke `user_id` dari token.
+Route Web dipisahkan dengan middleware `role:manajer` dan `role:kasir`. Aplikasi tidak menyediakan akun pelanggan atau API/mobile app.
 
 ## Persyaratan
 
@@ -47,7 +44,7 @@ Route Web dipisahkan dengan middleware `role:manajer` dan `role:kasir`. API meng
    npm install
    ```
 
-2. Salin `.env.example` menjadi `.env`, lalu atur `APP_KEY`, `APP_URL`, dan konfigurasi MySQL. Nama database yang digunakan adalah `db_kedai_kopi_senja`.
+2. Salin `.env.example` menjadi `.env`, lalu atur `APP_KEY`, `APP_URL`, dan konfigurasi MySQL. Nama database yang digunakan adalah `db_kedai_kopi_senja` pada port `3307`.
 3. Buat database MySQL bila belum ada, kemudian jalankan:
 
    ```sh
@@ -67,7 +64,7 @@ Route Web dipisahkan dengan middleware `role:manajer` dan `role:kasir`. API meng
    | Manajer | `manajer` | `manajerpunya` |
    | Kasir | `kasir` | `kasirpunya` |
 
-   Ganti password demo sebelum deployment yang dapat diakses pihak lain. Pelanggan mendaftar sendiri melalui API.
+   Ganti password demo sebelum deployment yang dapat diakses pihak lain.
 
 ## Menjalankan Web
 
@@ -75,26 +72,7 @@ Route Web dipisahkan dengan middleware `role:manajer` dan `role:kasir`. API meng
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-Login staf tersedia di `/login`. Web hanya untuk Manajer dan Kasir; akun Pelanggan tidak dapat login sebagai staf.
-
-## REST API pelanggan
-
-Semua endpoint mengembalikan JSON. Validasi gagal menggunakan status HTTP 422.
-
-| Method | Path | Akses |
-|---|---|---|
-| `POST` | `/api/customer/register` | Publik |
-| `POST` | `/api/customer/login` | Publik |
-| `PATCH` | `/api/customer/password` | Bearer token |
-| `POST` | `/api/customer/password` | Bearer token; kompatibilitas klien |
-| `POST` | `/api/customer/logout` | Bearer token |
-| `GET` | `/api/customer/menus` | Bearer token |
-| `POST` | `/api/customer/orders` | Bearer token |
-| `GET` | `/api/customer/orders` | Bearer token |
-| `GET` | `/api/customer/orders/{id}` | Pemilik pesanan |
-| `GET` | `/api/customer/orders/{id}/receipt` | Pemilik pesanan |
-
-Nomor HP harus angka dan minimal 10 digit; password minimal 8 karakter. Reset oleh Kasir mencabut token lama dan mewajibkan ganti password pada login API berikutnya.
+Login staf tersedia di `/login`. Akun dan hak akses aplikasi hanya untuk Manajer dan Kasir.
 
 ## Pesanan, harga, dan stok
 
@@ -134,6 +112,8 @@ Pada `.env` aktif saat audit ini, endpoint maupun API key belum dikonfigurasi. K
 - Migration awal yang dipertahankan: `database/migrations/`.
 - Migration pelengkap alur transaksi: `database/migrations/2026_11_17_000000_expand_kedai_kopi_workflow.php`.
 - Migration staging/master ditambahkan terpisah di `database/migrations/2026_11_17_153500_create_csv_staging_tables.php`; pada database yang sudah ada jalankan hanya migration baru tersebut dengan `php artisan migrate --path=database/migrations/2026_11_17_153500_create_csv_staging_tables.php --force`.
+- Migration `2026_11_20_000000_remove_customer_api_support.php` membatasi role database ke Manajer/Kasir serta menghapus tabel token API dan kolom akun pelanggan. Migration berhenti dengan aman jika masih ada akun non-staf atau nomor HP tersimpan.
+- Migration `2026_11_20_000001_remove_customer_order_metadata.php` menghapus relasi akun dan nomor meja khusus API dari tabel pesanan setelah memastikan tidak ada transaksi yang masih memakai nilainya. Data transaksi, detail menu, bahan, resep, stok, dan tabel staging CSV dipertahankan.
 - Seeder akun: `database/seeders/UserSeeder.php`.
 - Seeder katalog demo: `database/seeders/DemoSeeder.php`.
 - Master kategori: `php artisan db:seed --class=MasterKategoriMenuSeeder --force`. Letakkan CSV asli di `storage/app/csv/master_kategori_menu.csv`.
@@ -170,13 +150,13 @@ php artisan test
 npm run build
 ```
 
-Pengujian mencakup API pelanggan dari registrasi/login sampai logout, reset/ganti password sementara, pemisahan role, fallback supplier, reservasi stok gabungan, pemotongan saat proses, pelepasan saat pembatalan, CRUD bahan/menu/resep, perlindungan data katalog yang sudah dipakai, pemrosesan staging berulang, serta seeder master/demo.
+Pengujian mencakup login dan pemisahan role staf, ketiadaan route pelanggan/API, transaksi Kasir, fallback supplier, reservasi stok gabungan, pemotongan saat proses, pelepasan saat pembatalan, CRUD bahan/menu/resep, perlindungan data katalog yang sudah dipakai, pemrosesan staging berulang, serta seeder master/demo.
 
 ## Self-check
 
 - [x] Database baru `db_kedai_kopi_senja` dibuat dan seluruh migration berhasil dijalankan.
 - [x] Seeder demo idempotent dan menyediakan akun staf serta data katalog tanpa transaksi.
-- [x] Web role Manajer/Kasir dan REST API Pelanggan terpisah oleh otorisasi server.
+- [x] Web hanya menyediakan role Manajer dan Kasir, dengan otorisasi server.
 - [x] Status pesanan, snapshot harga, perhitungan transaksi, dan reservasi stok diuji.
 - [x] Supplier fallback mempertahankan harga terakhir dan telah diuji.
 - [x] README mencatat cara import CSV, konversi satuan, dan penanganan baris bermasalah.

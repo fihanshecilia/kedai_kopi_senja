@@ -57,11 +57,6 @@
                                     @method('PATCH')
                                     <button class="btn btn-sm btn-outline-secondary">{{ $menu->status_aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 </form>
-                                <form action="{{ route('manajer.menu.destroy', $menu) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger">Hapus</button>
-                                </form>
                             </td>
                         </tr>
                         @empty

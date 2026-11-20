@@ -213,7 +213,6 @@ class ManagerWorkflowTest extends TestCase
         Auth::login($this->staff('manajer'));
         $this->get('/kasir/dashboard')->assertNotFound();
         $this->get('/kasir/pesanan')->assertForbidden();
-        $this->get('/kasir/pelanggan')->assertForbidden();
     }
 
     public function test_staff_pages_require_a_session_and_logout_invalidates_it(): void
@@ -540,7 +539,7 @@ class ManagerWorkflowTest extends TestCase
         }
     }
 
-    public function test_staff_login_redirects_by_role_and_rejects_customer_accounts(): void
+    public function test_staff_login_redirects_by_role(): void
     {
         $manager = $this->staff('manajer');
         $cashier = $this->staff('kasir');
@@ -554,18 +553,6 @@ class ManagerWorkflowTest extends TestCase
             'username' => $cashier->username,
             'password' => 'password-aman',
         ])->assertRedirect('/kasir/pesanan');
-
-        $this->post('/logout')->assertRedirect('/login');
-        User::create([
-            'name' => 'Pelanggan Web',
-            'nomor_hp' => '081234567890',
-            'password' => 'password-aman',
-            'role' => 'pelanggan',
-        ]);
-        $this->from('/login')->post('/login', [
-            'username' => '081234567890',
-            'password' => 'password-aman',
-        ])->assertRedirect('/login')->assertSessionHasErrors('username');
     }
 
     private function staff(string $role): User

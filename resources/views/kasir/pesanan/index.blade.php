@@ -5,12 +5,7 @@
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">Pemesanan dan daftar pesanan</h1>
-        <a class="btn btn-outline-dark" href="{{ route('kasir.pelanggan.index') }}">Data pelanggan</a>
     </div>
-
-    @if (session('temporary_password'))
-        <div class="alert alert-info">Password sementara pelanggan: <strong>{{ session('temporary_password') }}</strong></div>
-    @endif
 
     <div class="card mb-4 pos-form">
         <div class="card-body">
@@ -51,8 +46,8 @@
                             <div class="card-body">
                                 <h3 class="h5 mb-3" id="cart-heading">Keranjang transaksi</h3>
                                 <div class="mb-3">
-                                    <label class="form-label" for="customer-name">Nama pelanggan (opsional)</label>
-                                    <input class="form-control" id="customer-name" name="nama_pelanggan" maxlength="255" value="{{ old('nama_pelanggan') }}">
+                                    <label class="form-label" for="order-name">Nama pada pesanan (opsional)</label>
+                                    <input class="form-control" id="order-name" name="nama_pelanggan" maxlength="255" value="{{ old('nama_pelanggan') }}">
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label" for="payment-method">Metode pembayaran</label>
@@ -88,7 +83,7 @@
             <h2 class="h5">Daftar pesanan</h2>
             <form method="GET" action="{{ route('kasir.pesanan.index') }}" class="row g-2 mb-3">
                 <div class="col-md-4">
-                    <label class="form-label" for="order-search">Cari nama pelanggan atau nomor pesanan</label>
+                    <label class="form-label" for="order-search">Cari nama pada pesanan atau nomor pesanan</label>
                     <input class="form-control" id="order-search" name="q" value="{{ $filters['q'] ?? '' }}">
                 </div>
                 <div class="col-md-2">
@@ -116,7 +111,7 @@
 
             <div class="table-responsive">
                 <table class="table align-middle">
-                    <thead><tr><th>No.</th><th>Pelanggan</th><th>Waktu</th><th>Status</th><th>Total</th><th></th></tr></thead>
+                    <thead><tr><th>No.</th><th>Nama pada pesanan</th><th>Waktu</th><th>Status</th><th>Total</th><th></th></tr></thead>
                     <tbody>
                         @forelse ($pesanans as $pesanan)
                             <tr>

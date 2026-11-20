@@ -52,10 +52,8 @@ class PesananController extends Controller
         ]);
 
         $order = $orders->create(
-            $request->user(),
             $data['items'],
             $data['metode_pembayaran'],
-            null,
             $data['nama_pelanggan'] ?? null,
         );
 

@@ -17,9 +17,8 @@ class UserSeeder extends Seeder
             ['username' => 'manajer'],
             [
                 'name' => 'Manajer Kedai Kopi Senja',
-                'password' => Hash::make('manajerpunya'),
+                'password' => Hash::make('inimanajer'),
                 'role' => 'manajer',
-                'must_change_password' => false,
             ]
         );
 
@@ -27,9 +26,8 @@ class UserSeeder extends Seeder
             ['username' => 'kasir'],
             [
                 'name' => 'Kasir Kedai Kopi Senja',
-                'password' => Hash::make('kasirpunya'),
+                'password' => Hash::make('inikasir'),
                 'role' => 'kasir',
-                'must_change_password' => false,
             ]
         );
     }

@@ -18,7 +18,6 @@ class ExampleTest extends TestCase
         $this->get('/login')
             ->assertOk()
             ->assertSee('Masuk ke akun')
-            ->assertSee('Manajer / Admin')
-            ->assertSee('Kasir');
+            ->assertSee('Hanya akun Manajer dan Kasir yang dapat masuk.');
     }
 }
