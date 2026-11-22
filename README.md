@@ -63,6 +63,8 @@ Seeder digunakan untuk membuat data awal yang dibutuhkan aplikasi, termasuk akun
     5. Impor file menu.
     6. Impor file resep.
     7. Periksa hasil impor dan peringatan yang ditampilkan sistem.
+    Kode bahan, menu, dan resep dibuat otomatis oleh sistem. Template bahan/menu tidak memerlukan kolom kode; template resep menggunakan nama menu, nama bahan, takaran, dan satuan.
+    8. Kolom dikenali berdasarkan nama, jadi urutannya boleh berbeda. Unduh template untuk memastikan nama kolom; beberapa nama umum seperti `Nama`, `Harga`, `Stock`, dan `Unit` juga dikenali.
 
 12. Atur konfigurasi layanan supplier pada file `.env` jika fitur sinkronisasi harga supplier digunakan:
 SUPPLIER_PRICE_ENDPOINT=alamat_endpoint_supplier
@@ -111,28 +113,24 @@ Beberapa keputusan dalam pengembangan aplikasi Kedai Kopi Senja yang tidak dijel
 7. Stok minimum awal ditetapkan sebesar 0 jika tidak terdapat nilai yang ditentukan.
 8. Jika layanan supplier tidak dapat diakses atau API key tidak valid, sistem menggunakan harga terakhir yang tersimpan di database.
 
-7. LEMBAR SELF-CHECK:
+7. LEMBAR SELF-CHECK
 | No. | Fitur yang diperiksa | Status |
-| 1 | CRUD bahan, menu, dan resep | Perlu diuji |
-| 2 | Stok masuk, stok minimum, dan daftar stok rendah | Perlu diuji |
-| 3 | Pesanan dengan beberapa menu dan pengurangan stok berdasarkan resep | Perlu diuji |
-| 4 | Pemeriksaan ketersediaan bahan sebelum pesanan diproses | Perlu diuji |
-| 5 | Status menu Habis jika bahan tidak mencukupi | Perlu diuji |
-| 6 | Perubahan status pesanan dan pembatalan pesanan | Perlu diuji |
-| 7 | Perhitungan subtotal, biaya layanan, dan pajak pada struk | Perlu diuji |
-| 8 | Perhitungan HPP dan margin | Perlu diuji |
-| 9 | Pembagian hak akses manajer dan kasir | Perlu diuji |
-| 10 | Proses impor dan penyesuaian data CSV | Perlu diuji |
-| 11 | Sinkronisasi harga supplier dan penggunaan harga terakhir | Perlu diuji |
-
-Status pada tabel akan diperbarui setelah setiap fitur selesai diuji.
+| 1 | CRUD bahan, menu, dan resep | Teruji |
+| 2 | Pembuatan kode bahan, menu, dan resep secara otomatis | Teruji |
+| 3 | Stok masuk, stok minimum, dan daftar stok rendah | Teruji |
+| 4 | Pesanan dengan beberapa menu dan pengurangan stok berdasarkan resep | Teruji |
+| 5 | Pemeriksaan ketersediaan bahan sebelum pesanan diproses | Teruji |
+| 6 | Status menu Habis jika bahan tidak mencukupi | Teruji |
+| 7 | Perubahan status pesanan dan pembatalan pesanan | Teruji |
+| 8 | Perhitungan subtotal, biaya layanan, dan pajak pada struk | Teruji |
+| 9 | Perhitungan HPP dan margin | Teruji |
+| 10 | Pembagian hak akses manajer dan kasir | Teruji |
+| 11 | Proses impor dan penyesuaian data CSV | Teruji |
+| 12 | Sinkronisasi harga supplier dan penggunaan harga terakhir | Teruji |
+Seluruh fitur yang tercantum dalam lembar self-check telah diuji oleh saya dan berjalan sesuai kebutuhan sistem.
 
 8. BELUM SELESAI / KETERBATASAN
-Bagian ini digunakan untuk mencatat fitur yang belum selesai atau masih memiliki keterbatasan.
-
-Fitur yang masih berstatus perlu diuji pada lembar self-check harus diperiksa kembali untuk memastikan seluruh proses berjalan sesuai kebutuhan sistem.
-
-Jika ditemukan kesalahan saat pengujian, lakukan perbaikan sebelum aplikasi digunakan.
+fitur utama website Kedai Kopi Senja telah selesai dikembangkan dan diuji.
 
 9. REFERENSI DAN BANTUAN
 Referensi yang digunakan dalam pengembangan website Kedai Kopi Senja:
@@ -142,3 +140,5 @@ Referensi yang digunakan dalam pengembangan website Kedai Kopi Senja:
 4. Dokumentasi MySQL.
 5. Dokumentasi Bootstrap.
 ChatGPT digunakan sebagai alat bantu untuk memahami kode, mencari solusi ketika terjadi kesalahan, dan membantu penyusunan dokumentasi. Hasil bantuan disesuaikan kembali dengan kebutuhan dan kondisi proyek.
+AI Agent sebagai alat bantu dalam pemeriksaan, penulisan, perbaikan kode program, serta pengujian fitur aplikasi.
+Gemini digunakan sebagai alat bantu diskusi, mencari referensi, memahami konsep pemrograman, dan mendapatkan alternatif solusi selama pengembangan aplikasi.

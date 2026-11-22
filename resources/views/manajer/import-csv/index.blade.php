@@ -66,7 +66,7 @@
                     </div>
 
                     <p class="text-muted small">
-                        Import nama menu, kategori, dan harga jual.
+                        Import nama menu, kategori, dan harga jual. Kode menu dibuat otomatis.
                     </p>
 
                     <a href="{{ route('manajer.import-csv.template', 'menu') }}"
@@ -115,7 +115,7 @@
                     </div>
 
                     <p class="text-muted small">
-                        Import nama bahan, stok awal, satuan, dan harga per satuan.
+                        Import nama bahan, stok awal, satuan, dan harga per satuan. Kode bahan dibuat otomatis.
                     </p>
 
                     <a href="{{ route('manajer.import-csv.template', 'bahan') }}"
@@ -164,7 +164,7 @@
                     </div>
 
                     <p class="text-muted small">
-                        Import kode menu, nama bahan, takaran, dan satuan.
+                        Import nama menu, nama bahan, takaran, dan satuan. Kode dibuat otomatis.
                     </p>
 
                     <a href="{{ route('manajer.import-csv.template', 'resep') }}"
@@ -211,7 +211,7 @@
                     Unduh template CSV sesuai jenis data.
                 </li>
                 <li class="mb-2">
-                    Isi data sesuai kolom yang tersedia. Jangan mengubah nama dan urutan kolom.
+                    Isi data sesuai kolom yang tersedia. Urutan kolom boleh diubah, tetapi nama menu dan bahan harus cocok dengan data yang tersimpan.
                 </li>
                 <li class="mb-2">
                     Simpan file dalam format CSV.

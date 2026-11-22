@@ -16,6 +16,19 @@ class OrderWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_application_and_order_timestamps_use_jakarta_time(): void
+    {
+        [$coffee] = $this->catalog(100, 500);
+
+        $order = app(OrderService::class)->create([
+            ['id_menu' => $coffee->id_menu, 'jumlah' => 1],
+        ], 'tunai');
+
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+        $this->assertSame('Asia/Jakarta', now()->timezoneName);
+        $this->assertSame('Asia/Jakarta', $order->created_at->timezoneName);
+    }
+
     public function test_combined_order_reserves_stock_until_processing(): void
     {
         [$coffee, $tea, $coffeeBeans, $milk, $teaLeaves] = $this->catalog(100, 500);

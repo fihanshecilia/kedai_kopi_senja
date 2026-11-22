@@ -9,9 +9,10 @@ use App\Models\Pesanan;
 use App\Models\Resep;
 use App\Models\StokMasuk;
 use App\Models\User;
+use App\Services\OrderService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -395,28 +396,38 @@ class ManagerWorkflowTest extends TestCase
         $this->post('/manajer/bahan', [
             'nama' => 'Biji Kopi Baru',
             'satuan_dasar' => 'g',
+            'kode' => 'BHN999',
+            'harga_satuan' => 1200,
             'batas_minimum' => 5,
         ])->assertRedirect('/manajer/bahan');
         $bahan = Bahan::where('nama_normalized', 'biji kopi baru')->firstOrFail();
+        $this->assertSame('BHN001', $bahan->kode);
+        $this->assertEquals(1200, $bahan->harga_satuan);
+        $this->assertTrue($bahan->harga_tersedia);
         $this->get('/manajer/bahan')->assertOk()->assertSee('Biji Kopi Baru');
         $this->put("/manajer/bahan/{$bahan->id_bahan}", [
             'nama' => 'Biji Kopi Senja',
             'satuan_dasar' => 'g',
+            'harga_satuan' => 1350,
             'batas_minimum' => 10,
         ])->assertRedirect('/manajer/bahan');
         $this->assertDatabaseHas('bahans', [
             'id_bahan' => $bahan->id_bahan,
+            'kode' => 'BHN001',
             'nama_normalized' => 'biji kopi senja',
+            'harga_satuan' => 1350,
             'batas_minimum' => 10,
         ]);
 
         $this->post('/manajer/menu', [
             'nama' => 'Kopi Senja Baru',
             'kategori' => 'Minuman',
+            'kode' => 'MNU999',
             'harga_jual' => 15000,
             'status_aktif' => 1,
         ])->assertRedirect();
         $menu = Menu::where('nama', 'Kopi Senja Baru')->firstOrFail();
+        $this->assertSame('MNU001', $menu->kode);
         $this->get("/manajer/resep?menu_id={$menu->id_menu}")
             ->assertOk()
             ->assertSee('value="'.$menu->id_menu.'" selected', false);
@@ -448,6 +459,7 @@ class ManagerWorkflowTest extends TestCase
         $this->post('/manajer/resep', [
             'id_menu' => $menu->id_menu,
             'id_bahan' => $bahan->id_bahan,
+            'kode' => 'RSP999',
             'takaran' => 18,
         ])->assertRedirect();
         $this->post('/manajer/resep', [
@@ -456,6 +468,7 @@ class ManagerWorkflowTest extends TestCase
             'takaran' => 20,
         ])->assertRedirect();
         $recipe = Resep::where('id_menu', $menu->id_menu)->firstOrFail();
+        $this->assertSame('RSP001', $recipe->kode);
         $this->get('/manajer/resep')->assertOk()->assertSee('Kopi Senja Spesial');
         $this->assertDatabaseCount('reseps', 1);
         $this->assertEquals(20, $recipe->takaran);
@@ -486,7 +499,7 @@ class ManagerWorkflowTest extends TestCase
             'takaran' => 1,
         ]);
         $bahan->update(['stok' => 100]);
-        app(\App\Services\OrderService::class)->refreshMenuAvailability();
+        app(OrderService::class)->refreshMenuAvailability();
         $this->assertSame('tersedia', $menu->fresh()->status_ketersediaan);
 
         $this->patch("/manajer/bahan/{$bahan->id_bahan}/status")->assertRedirect();

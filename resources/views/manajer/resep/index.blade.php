@@ -98,6 +98,7 @@
                     <thead>
                         <tr>
                             <th>Menu</th>
+                            <th>Kode Resep</th>
                             <th>Bahan</th>
                             <th>Takaran</th>
                             <th>Status</th>
@@ -122,6 +123,14 @@
                             <tr>
                                 <td class="fw-semibold">
                                     {{ $firstRecipe->menu->nama }}
+                                </td>
+
+                                <td>
+                                    @foreach ($menuRecipes as $recipe)
+                                        <div class="py-2 {{ !$loop->last ? 'border-bottom' : '' }}">
+                                            {{ $recipe->kode }}
+                                        </div>
+                                    @endforeach
                                 </td>
 
                                 <td>
@@ -193,7 +202,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">
+                                <td colspan="6" class="text-center text-muted py-4">
                                     Belum ada resep.
                                 </td>
                             </tr>

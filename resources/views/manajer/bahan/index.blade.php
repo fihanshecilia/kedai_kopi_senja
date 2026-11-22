@@ -92,6 +92,7 @@
             <table class="table table-hover align-middle">
                 <thead class="table-dark">
                     <tr>
+                        <th>Kode Bahan</th>
                         <th>Nama Bahan</th>
                         <th>Satuan Dasar</th>
                         <th>Harga Satuan</th>
@@ -105,6 +106,7 @@
                 <tbody>
                     @forelse ($bahans as $bahan)
                         <tr>
+                        <td>{{ $bahan->kode }}</td>
                             <td class="fw-semibold">{{ $bahan->nama }}</td>
                             <td>{{ $bahan->satuan_dasar }}</td>
                             <td>
@@ -145,7 +147,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-3">Belum ada data bahan baku.</td>
+                            <td colspan="9" class="text-center text-muted py-3">Belum ada data bahan baku.</td>
                         </tr>
                     @endforelse
                 </tbody>

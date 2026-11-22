@@ -25,6 +25,7 @@
                     <thead class="table-dark">
                         <tr>
                             <th>No</th>
+                            <th>Kode Menu</th>
                             <th>Nama Menu</th>
                             <th>Kategori</th>
                             <th>Harga Jual</th>
@@ -37,6 +38,7 @@
                         @forelse($menus as $menu)
                         <tr>
                             <td>{{ $loop->iteration + ($menus->currentPage() - 1) * $menus->perPage() }}</td>
+                            <td>{{ $menu->kode }}</td>
                             <td>{{ $menu->nama }}</td>
                             <td>{{ $menu->kategori }}</td>
                             <td>Rp {{ number_format($menu->harga_jual, 0, ',', '.') }}</td>
@@ -61,7 +63,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-3">Menu belum tersedia.</td>
+                            <td colspan="8" class="text-center text-muted py-3">Menu belum tersedia.</td>
                         </tr>
                         @endforelse 
                     </tbody>

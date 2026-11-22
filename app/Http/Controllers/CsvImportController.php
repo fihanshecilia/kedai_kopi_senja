@@ -15,39 +15,57 @@ class CsvImportController extends Controller
         'bahan' => [
             'table' => 'staging_bahans',
             'headers' => [
-                'kode',
                 'nama_bahan',
                 'stok_awal',
                 'satuan',
                 'harga_per_satuan',
             ],
+            'legacy_headers' => [[
+                'kode',
+                'nama_bahan',
+                'stok_awal',
+                'satuan',
+                'harga_per_satuan',
+            ]],
         ],
 
         'menu' => [
             'table' => 'staging_menus',
             'headers' => [
-                'kode',
                 'nama_menu',
                 'kategori',
                 'harga_jual',
             ],
+            'legacy_headers' => [[
+                'kode',
+                'nama_menu',
+                'kategori',
+                'harga_jual',
+            ]],
         ],
 
         'resep' => [
             'table' => 'staging_reseps',
             'headers' => [
-                'kode_menu',
-                'kode_bahan',
+                'nama_menu',
                 'nama_bahan',
                 'takaran',
                 'satuan',
             ],
-
             'legacy_headers' => [
-                'kode_menu',
-                'nama_bahan',
-                'takaran',
-                'satuan',
+                [
+                    'kode_menu',
+                    'nama_bahan',
+                    'takaran',
+                    'satuan',
+                ],
+                [
+                    'kode_menu',
+                    'kode_bahan',
+                    'nama_bahan',
+                    'takaran',
+                    'satuan',
+                ],
             ],
         ],
     ];
@@ -184,13 +202,47 @@ class CsvImportController extends Controller
 
     private function readCsv(string $path, array $config): array
     {
-        $handle = fopen($path, 'r');
+        $contents = file_get_contents($path);
 
-        if ($handle === false) {
+        if ($contents === false) {
             throw ValidationException::withMessages([
                 'file' => 'File CSV tidak dapat dibaca.',
             ]);
         }
+
+        if (str_starts_with($contents, "\xFF\xFE")) {
+            $contents = mb_convert_encoding(
+                substr($contents, 2),
+                'UTF-8',
+                'UTF-16LE'
+            );
+        } elseif (str_starts_with($contents, "\xFE\xFF")) {
+            $contents = mb_convert_encoding(
+                substr($contents, 2),
+                'UTF-8',
+                'UTF-16BE'
+            );
+        } elseif (! mb_check_encoding($contents, 'UTF-8')) {
+            $contents = mb_convert_encoding(
+                $contents,
+                'UTF-8',
+                'Windows-1252'
+            );
+        }
+
+        $handle = fopen('php://temp', 'r+');
+
+        if ($handle === false || fwrite($handle, $contents) === false) {
+            if (is_resource($handle)) {
+                fclose($handle);
+            }
+
+            throw ValidationException::withMessages([
+                'file' => 'Encoding file CSV tidak dapat diproses.',
+            ]);
+        }
+
+        rewind($handle);
 
         try {
             $firstLine = fgets($handle);
@@ -212,26 +264,30 @@ class CsvImportController extends Controller
                 ]);
             }
 
-            $header[0] = preg_replace(
-                '/^\xEF\xBB\xBF/',
-                '',
-                (string) $header[0]
-            );
-
             $header = array_map(
-                fn ($value) => strtolower(trim((string) $value)),
+                fn ($value) => $this->canonicalHeader(
+                    (string) $value,
+                    $config
+                ),
                 $header
             );
 
-            $isLegacyRecipe = isset($config['legacy_headers'])
-                && $header === $config['legacy_headers'];
+            $expectedHeaders = $config['headers'];
+            sort($expectedHeaders);
+            $providedHeaders = $header;
+            sort($providedHeaders);
 
-            if (
-                $header !== $config['headers'] &&
-                ! $isLegacyRecipe
-            ) {
+            $isKnownHeaderSet = $providedHeaders === $expectedHeaders;
+
+            foreach ($config['legacy_headers'] ?? [] as $legacyHeaders) {
+                sort($legacyHeaders);
+                $isKnownHeaderSet = $isKnownHeaderSet
+                    || $providedHeaders === $legacyHeaders;
+            }
+
+            if (! $isKnownHeaderSet) {
                 throw ValidationException::withMessages([
-                    'file' => 'Urutan atau nama kolom tidak sesuai template. Gunakan tombol Unduh Template.',
+                    'file' => 'Nama kolom CSV tidak sesuai. Periksa kembali kolom atau gunakan tombol Unduh Template.',
                 ]);
             }
 
@@ -263,15 +319,14 @@ class CsvImportController extends Controller
                     $row[$column] = trim((string) ($values[$index] ?? ''));
                 }
 
-                // Format lama tetap didukung.
-                if ($isLegacyRecipe) {
-                    $row['kode_bahan'] = '';
+                if ($config['table'] === 'staging_reseps') {
                     $row = [
-                        'kode_menu' => $row['kode_menu'],
-                        'kode_bahan' => '',
-                        'nama_bahan' => $row['nama_bahan'],
-                        'takaran' => $row['takaran'],
-                        'satuan' => $row['satuan'],
+                        'kode_menu' => $row['kode_menu'] ?? '',
+                        'nama_menu' => $row['nama_menu'] ?? '',
+                        'kode_bahan' => $row['kode_bahan'] ?? '',
+                        'nama_bahan' => $row['nama_bahan'] ?? '',
+                        'takaran' => $row['takaran'] ?? '',
+                        'satuan' => $row['satuan'] ?? '',
                     ];
                 }
 
@@ -282,5 +337,70 @@ class CsvImportController extends Controller
         } finally {
             fclose($handle);
         }
+    }
+
+    private function canonicalHeader(string $header, array $config): string
+    {
+        $header = preg_replace('/^\xEF\xBB\xBF/', '', $header);
+        $header = mb_strtolower(trim($header));
+        $header = trim(
+            preg_replace('/[^a-z0-9]+/u', '_', $header) ?? '',
+            '_'
+        );
+
+        $aliases = match ($config['table']) {
+            'staging_bahans' => [
+                'code' => 'kode',
+                'kode_bahan' => 'kode',
+                'nama' => 'nama_bahan',
+                'name' => 'nama_bahan',
+                'bahan' => 'nama_bahan',
+                'nama_bahan_baku' => 'nama_bahan',
+                'ingredient' => 'nama_bahan',
+                'ingredient_name' => 'nama_bahan',
+                'stok' => 'stok_awal',
+                'stock' => 'stok_awal',
+                'initial_stock' => 'stok_awal',
+                'stock_awal' => 'stok_awal',
+                'unit' => 'satuan',
+                'satuan_dasar' => 'satuan',
+                'harga_satuan' => 'harga_per_satuan',
+                'harga' => 'harga_per_satuan',
+                'unit_price' => 'harga_per_satuan',
+                'price' => 'harga_per_satuan',
+                'harga_per_unit' => 'harga_per_satuan',
+            ],
+            'staging_menus' => [
+                'code' => 'kode',
+                'kode_menu' => 'kode',
+                'nama' => 'nama_menu',
+                'name' => 'nama_menu',
+                'menu' => 'nama_menu',
+                'menu_name' => 'nama_menu',
+                'category' => 'kategori',
+                'category_name' => 'kategori',
+                'harga' => 'harga_jual',
+                'price' => 'harga_jual',
+                'selling_price' => 'harga_jual',
+            ],
+            'staging_reseps' => [
+                'menu_code' => 'kode_menu',
+                'ingredient_code' => 'kode_bahan',
+                'menu' => 'nama_menu',
+                'menu_name' => 'nama_menu',
+                'nama' => 'nama_bahan',
+                'name' => 'nama_bahan',
+                'bahan' => 'nama_bahan',
+                'ingredient' => 'nama_bahan',
+                'ingredient_name' => 'nama_bahan',
+                'jumlah' => 'takaran',
+                'quantity' => 'takaran',
+                'qty' => 'takaran',
+                'unit' => 'satuan',
+            ],
+            default => [],
+        };
+
+        return $aliases[$header] ?? $header;
     }
 }

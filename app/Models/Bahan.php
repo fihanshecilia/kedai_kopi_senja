@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AutomaticCodeGenerator;
 use Illuminate\Database\Eloquent\Model;
 
 class Bahan extends Model
@@ -11,6 +12,13 @@ class Bahan extends Model
     protected $primaryKey = 'id_bahan';
 
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Bahan $bahan) {
+            $bahan->kode = app(AutomaticCodeGenerator::class)->next('bahan');
+        });
+    }
 
     protected function casts(): array
     {

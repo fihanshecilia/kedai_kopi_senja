@@ -13,6 +13,7 @@
                     <option value="g">g</option><option value="ml">ml</option><option value="pcs">pcs</option>
                 </select>
             </div>
+            <div class="mb-3"><label class="form-label">Harga satuan (Rp)</label><input class="form-control" type="number" step="0.01" min="0.01" name="harga_satuan" value="{{ old('harga_satuan') }}" required></div>
             <div class="mb-3"><label class="form-label">Batas stok minimum</label><input class="form-control" type="number" step="0.01" min="0" name="batas_minimum" value="{{ old('batas_minimum', 0) }}" required></div>
             <p class="text-muted">Stok awal dicatat melalui transaksi Stok Masuk.</p>
             <button class="btn btn-dark">Simpan</button>

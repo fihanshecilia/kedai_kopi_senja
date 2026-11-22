@@ -55,8 +55,8 @@ class BahanController extends Controller
         $data['nama_normalized'] = $this->normalizeName($data['nama']);
         $data['stok'] = 0;
         $data['stok_direservasi'] = 0;
-        $data['harga_tersedia'] = false;
-        $data['harga_satuan'] = 0;
+        $data['harga_tersedia'] = true;
+        $data['harga_diperbarui_pada'] = now();
 
         Bahan::create($data);
 
@@ -92,6 +92,8 @@ class BahanController extends Controller
         }
 
         $data['nama_normalized'] = $this->normalizeName($data['nama']);
+        $data['harga_tersedia'] = true;
+        $data['harga_diperbarui_pada'] = now();
 
         $bahan->update($data);
 
@@ -551,6 +553,12 @@ public function destroyMenuRecipe(Menu $menu, OrderService $orders)
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
             'satuan_dasar' => ['required', 'in:g,ml,pcs'],
+            'harga_satuan' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'gt:0',
+            ],
             'batas_minimum' => [
                 'required',
                 'numeric',

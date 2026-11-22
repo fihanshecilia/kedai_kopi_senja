@@ -50,7 +50,6 @@ class CsvImportService
                 'peringatan' => [],
             ];
 
-            $seenCodes = [];
             $seenNames = [];
 
             foreach ($this->stagingRows('staging_bahans', $onlyIds) as $row) {
@@ -64,19 +63,15 @@ class CsvImportService
                 $error = null;
 
                 if (
-                    $code === '' ||
                     $name === '' ||
                     ! $unit ||
                     $stock === null ||
                     $price === null ||
                     $price <= 0
                 ) {
-                    $error = 'Kode, nama, satuan, stok, atau harga tidak valid.';
-                } elseif (
-                    isset($seenCodes[$code]) ||
-                    isset($seenNames[$normalizedName])
-                ) {
-                    $error = 'Kode atau nama bahan duplikat dalam file.';
+                    $error = 'Nama, satuan, stok, atau harga bahan tidak valid.';
+                } elseif (isset($seenNames[$normalizedName])) {
+                    $error = 'Nama bahan duplikat dalam file.';
                 }
 
                 if ($error !== null) {
@@ -87,46 +82,26 @@ class CsvImportService
                         $error,
                         $dryRun
                     );
+
                     continue;
                 }
 
-                $seenCodes[$code] = true;
                 $seenNames[$normalizedName] = true;
 
                 [$baseUnit, $factor] = $unit;
 
-                $ingredient = Bahan::query()
-                    ->where('kode', $code)
-                    ->lockForUpdate()
-                    ->first();
+                $ingredient = $code === ''
+                    ? null
+                    : Bahan::query()
+                        ->where('kode', $code)
+                        ->lockForUpdate()
+                        ->first();
 
                 if (! $ingredient) {
                     $ingredient = Bahan::query()
                         ->where('nama_normalized', $normalizedName)
                         ->lockForUpdate()
                         ->first();
-
-                    if ($ingredient) {
-                        $oldCode = $this->normalizeCode($ingredient->kode ?? '');
-
-                        if (
-                            $oldCode !== $code &&
-                            ! $this->isGeneratedCode(
-                                $oldCode,
-                                'BHN',
-                                $ingredient->id_bahan
-                            )
-                        ) {
-                            $this->recordError(
-                                $result,
-                                'staging_bahans',
-                                $row,
-                                "Nama bahan sudah dimiliki kode {$oldCode}. Periksa kode CSV.",
-                                $dryRun
-                            );
-                            continue;
-                        }
-                    }
                 }
 
                 if ($ingredient) {
@@ -138,6 +113,7 @@ class CsvImportService
                             "Satuan bahan {$name} tidak cocok dengan satuan yang sudah tersimpan.",
                             $dryRun
                         );
+
                         continue;
                     }
 
@@ -154,12 +130,12 @@ class CsvImportService
                             "Nama {$name} sudah digunakan bahan lain.",
                             $dryRun
                         );
+
                         continue;
                     }
 
                     if (! $dryRun) {
                         $ingredient->update([
-                            'kode' => $code,
                             'nama' => $name,
                             'nama_normalized' => $normalizedName,
                             'harga_satuan' => round($price / $factor, 2),
@@ -170,23 +146,7 @@ class CsvImportService
 
                     $result['bahan_diperbarui']++;
                 } else {
-                    $codeOwner = Bahan::query()
-                        ->where('kode', $code)
-                        ->exists();
-
-                    if ($codeOwner) {
-                        $this->recordError(
-                            $result,
-                            'staging_bahans',
-                            $row,
-                            "Kode bahan {$code} sudah digunakan.",
-                            $dryRun
-                        );
-                        continue;
-                    }
-
                     $attributes = [
-                        'kode' => $code,
                         'nama' => $name,
                         'nama_normalized' => $normalizedName,
                         'satuan_dasar' => $baseUnit,
@@ -221,7 +181,6 @@ class CsvImportService
                 );
             }
 
-            $seenMenuCodes = [];
             $seenMenuNames = [];
 
             foreach ($this->stagingRows('staging_menus', $onlyIds) as $row) {
@@ -235,18 +194,14 @@ class CsvImportService
                 $error = null;
 
                 if (
-                    $code === '' ||
                     $name === '' ||
                     $categoryName === '' ||
                     $price === null ||
                     $price <= 0
                 ) {
-                    $error = 'Kode, nama, kategori, atau harga jual tidak valid.';
-                } elseif (
-                    isset($seenMenuCodes[$code]) ||
-                    isset($seenMenuNames[$normalizedName])
-                ) {
-                    $error = 'Kode atau nama menu duplikat dalam file.';
+                    $error = 'Nama, kategori, atau harga jual menu tidak valid.';
+                } elseif (isset($seenMenuNames[$normalizedName])) {
+                    $error = 'Nama menu duplikat dalam file.';
                 }
 
                 if ($error !== null) {
@@ -257,10 +212,10 @@ class CsvImportService
                         $error,
                         $dryRun
                     );
+
                     continue;
                 }
 
-                $seenMenuCodes[$code] = true;
                 $seenMenuNames[$normalizedName] = true;
 
                 $category = DB::table('menu_categories')
@@ -292,41 +247,22 @@ class CsvImportService
                         "Kategori {$categoryName} gagal dibuat.",
                         $dryRun
                     );
+
                     continue;
                 }
 
-                $menu = Menu::query()
-                    ->where('kode', $code)
-                    ->lockForUpdate()
-                    ->first();
+                $menu = $code === ''
+                    ? null
+                    : Menu::query()
+                        ->where('kode', $code)
+                        ->lockForUpdate()
+                        ->first();
 
                 if (! $menu) {
                     $menu = Menu::query()
                         ->whereRaw('LOWER(TRIM(nama)) = ?', [$normalizedName])
                         ->lockForUpdate()
                         ->first();
-
-                    if ($menu) {
-                        $oldCode = $this->normalizeCode($menu->kode ?? '');
-
-                        if (
-                            $oldCode !== $code &&
-                            ! $this->isGeneratedCode(
-                                $oldCode,
-                                'MNU',
-                                $menu->id_menu
-                            )
-                        ) {
-                            $this->recordError(
-                                $result,
-                                'staging_menus',
-                                $row,
-                                "Nama menu sudah dimiliki kode {$oldCode}. Periksa kode CSV.",
-                                $dryRun
-                            );
-                            continue;
-                        }
-                    }
                 }
 
                 $nameOwner = Menu::query()
@@ -349,13 +285,13 @@ class CsvImportService
                         "Nama menu {$name} sudah digunakan menu lain.",
                         $dryRun
                     );
+
                     continue;
                 }
 
                 if ($menu) {
                     if (! $dryRun) {
                         $menu->update([
-                            'kode' => $code,
                             'nama' => $name,
                             'kategori' => $category,
                             'harga_jual' => $price,
@@ -364,24 +300,8 @@ class CsvImportService
 
                     $result['menu_diperbarui']++;
                 } else {
-                    $codeOwner = Menu::query()
-                        ->where('kode', $code)
-                        ->exists();
-
-                    if ($codeOwner) {
-                        $this->recordError(
-                            $result,
-                            'staging_menus',
-                            $row,
-                            "Kode menu {$code} sudah digunakan.",
-                            $dryRun
-                        );
-                        continue;
-                    }
-
                     if (! $dryRun) {
                         Menu::create([
-                            'kode' => $code,
                             'nama' => $name,
                             'kategori' => $category,
                             'harga_jual' => $price,
@@ -400,34 +320,50 @@ class CsvImportService
                 );
             }
 
-            $menusByCode = Menu::query()
-                ->get()
-                ->keyBy(fn (Menu $menu) =>
-                    $this->normalizeCode($menu->kode ?? '')
+            $menus = Menu::query()->get();
+
+            $menusByCode = $menus
+                ->keyBy(fn (Menu $menu) => $this->normalizeCode($menu->kode ?? '')
+                );
+
+            $menusByName = $menus
+                ->keyBy(fn (Menu $menu) => $this->normalizeName($menu->nama)
                 );
 
             $ingredientsByCode = Bahan::query()
                 ->get()
-                ->keyBy(fn (Bahan $bahan) =>
-                    $this->normalizeCode($bahan->kode ?? '')
+                ->keyBy(fn (Bahan $bahan) => $this->normalizeCode($bahan->kode ?? '')
                 );
 
             $ingredientsByName = Bahan::query()
                 ->get()
-                ->keyBy(fn (Bahan $bahan) =>
-                    $this->normalizeName($bahan->nama)
+                ->keyBy(fn (Bahan $bahan) => $this->normalizeName($bahan->nama)
                 );
 
             $recipeRows = $this->stagingRows('staging_reseps', $onlyIds);
 
             $recipeGroups = $recipeRows->groupBy(function ($row) {
+                $name = $this->normalizeName($row->nama_menu ?? '');
+
+                if ($name !== '') {
+                    return 'name:'.$name;
+                }
+
                 $code = $this->normalizeCode($row->kode_menu ?? '');
 
-                return $code !== '' ? $code : '__invalid_' . $row->id;
+                return $code !== '' ? 'code:'.$code : '__invalid_'.$row->id;
             });
 
-            foreach ($recipeGroups as $menuCode => $rows) {
-                $menu = $menusByCode->get($menuCode);
+            foreach ($recipeGroups as $rows) {
+                $menuName = $this->normalizeName(
+                    $rows->first()->nama_menu ?? ''
+                );
+                $menuCode = $this->normalizeCode(
+                    $rows->first()->kode_menu ?? ''
+                );
+                $menu = $menuName !== ''
+                    ? $menusByName->get($menuName)
+                    : $menusByCode->get($menuCode);
                 $validatedRecipes = [];
                 $rowErrors = [];
                 $seenIngredients = [];
@@ -444,24 +380,34 @@ class CsvImportService
                     $ingredientName =
                         self::INGREDIENT_ALIASES[$rawName] ?? $rawName;
 
+                    $rowMenuName = $this->normalizeName(
+                        $row->nama_menu ?? ''
+                    );
+                    $rowMenuCode = $this->normalizeCode(
+                        $row->kode_menu ?? ''
+                    );
                     $amount = $this->number($row->takaran ?? '');
                     $unit = $this->baseUnit($row->satuan ?? '');
 
                     if (
-                        $menuCode === '' ||
+                        ($rowMenuName === '' && $rowMenuCode === '') ||
                         $amount === null ||
                         $amount <= 0 ||
                         ! $unit ||
                         ($ingredientCode === '' && $ingredientName === '')
                     ) {
                         $rowErrors[$row->id] =
-                            'Kode menu, identitas bahan, takaran, atau satuan tidak valid.';
+                            'Nama menu, identitas bahan, takaran, atau satuan tidak valid.';
+
                         continue;
                     }
 
                     if (! $menu) {
                         $rowErrors[$row->id] =
-                            "Kode menu {$menuCode} tidak ditemukan. Import menu terlebih dahulu.";
+                            $rowMenuName !== ''
+                                ? "Menu {$row->nama_menu} tidak ditemukan. Import menu terlebih dahulu."
+                                : "Kode menu {$rowMenuCode} tidak ditemukan. Import menu terlebih dahulu.";
+
                         continue;
                     }
 
@@ -482,6 +428,7 @@ class CsvImportService
                     if ($recipeUnit !== $ingredient->satuan_dasar) {
                         $rowErrors[$row->id] =
                             "Satuan resep tidak cocok dengan bahan {$ingredient->nama}.";
+
                         continue;
                     }
 
@@ -490,6 +437,7 @@ class CsvImportService
                     if (isset($seenIngredients[$ingredientKey])) {
                         $rowErrors[$row->id] =
                             'Bahan yang sama tercantum lebih dari sekali pada resep menu ini.';
+
                         continue;
                     }
 
@@ -620,20 +568,15 @@ class CsvImportService
 
     private function normalizeCode(string $code): string
     {
-        return strtoupper(trim($code));
-    }
+        $code = strtoupper(trim($code));
 
-    private function isGeneratedCode(
-        string $code,
-        string $prefix,
-        int $id
-    ): bool {
-        return $code === $prefix . '-' . str_pad(
-            (string) $id,
-            6,
-            '0',
-            STR_PAD_LEFT
-        );
+        if (preg_match('/^(BHN|MNU|RSP)-?(\d+)$/', $code, $matches)) {
+            $number = ltrim($matches[2], '0');
+
+            return $matches[1].($number === '' ? '0' : $number);
+        }
+
+        return $code;
     }
 
     private function baseUnit(string $unit): ?array
