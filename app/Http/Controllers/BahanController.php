@@ -187,35 +187,25 @@ class BahanController extends Controller
         ));
     }
 
-    public function storeRecipe(Request $request, OrderService $orders)
-    {
+    
+
+public function storeRecipe(Request $request, OrderService $orders)
+{
+    $isSingle = ! is_array($request->input('id_bahan'));
+
+    if ($isSingle) {
         $data = $request->validate([
             'id_menu' => [
                 'required',
                 'integer',
                 'exists:menus,id_menu',
             ],
-
             'id_bahan' => [
                 'required',
-                'array',
-                'min:1',
-            ],
-
-            'id_bahan.*' => [
-                'required',
                 'integer',
-                'distinct',
                 'exists:bahans,id_bahan',
             ],
-
             'takaran' => [
-                'required',
-                'array',
-                'min:1',
-            ],
-
-            'takaran.*' => [
                 'required',
                 'numeric',
                 'decimal:0,2',
@@ -223,37 +213,69 @@ class BahanController extends Controller
             ],
         ]);
 
-        if (
-            count($data['id_bahan'])
-            !== count($data['takaran'])
-        ) {
-            throw ValidationException::withMessages([
-                'takaran' => 'Jumlah bahan dan takaran harus sama.',
-            ]);
-        }
-
-        DB::transaction(function () use ($data) {
-            foreach ($data['id_bahan'] as $index => $idBahan) {
-                Resep::updateOrCreate(
-                    [
-                        'id_menu' => $data['id_menu'],
-                        'id_bahan' => $idBahan,
-                    ],
-                    [
-                        'takaran' => $data['takaran'][$index],
-                    ]
-                );
-            }
-        });
-
-        $orders->refreshMenuAvailability();
-
-        return redirect()
-            ->route('manajer.resep.index', [
-                'menu_id' => $data['id_menu'],
-            ])
-            ->with('success', 'Semua bahan resep berhasil disimpan.');
+        $data['id_bahan'] = [$data['id_bahan']];
+        $data['takaran'] = [$data['takaran']];
+    } else {
+        $data = $request->validate([
+            'id_menu' => [
+                'required',
+                'integer',
+                'exists:menus,id_menu',
+            ],
+            'id_bahan' => [
+                'required',
+                'array',
+                'min:1',
+            ],
+            'id_bahan.*' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:bahans,id_bahan',
+            ],
+            'takaran' => [
+                'required',
+                'array',
+                'min:1',
+            ],
+            'takaran.*' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'gt:0',
+            ],
+        ]);
     }
+
+    if (count($data['id_bahan']) !== count($data['takaran'])) {
+        throw ValidationException::withMessages([
+            'takaran' => 'Jumlah bahan dan takaran harus sama.',
+        ]);
+    }
+
+    DB::transaction(function () use ($data) {
+        foreach ($data['id_bahan'] as $index => $idBahan) {
+            Resep::updateOrCreate(
+                [
+                    'id_menu' => $data['id_menu'],
+                    'id_bahan' => $idBahan,
+                ],
+                [
+                    'takaran' => $data['takaran'][$index],
+                ]
+            );
+        }
+    });
+
+    $orders->refreshMenuAvailability();
+
+    return redirect()
+        ->route('manajer.resep.index', [
+            'menu_id' => $data['id_menu'],
+        ])
+        ->with('success', 'Semua bahan resep berhasil disimpan.');
+}
+
 
     public function destroyRecipe(
         Resep $resep,

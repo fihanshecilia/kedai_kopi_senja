@@ -23,8 +23,7 @@
                         <option value="">Pilih menu</option>
 
                         @foreach ($menus as $menu)
-                            <option value="{{ $menu->id_menu }}"
-                                @selected(old('id_menu', $selectedMenuId) == $menu->id_menu)>
+                            <option value="{{ $menu->id_menu }}" {{ (string) old('id_menu', $selectedMenuId ?? '') === (string) $menu->id_menu ? 'selected' : '' }}>
                                 {{ $menu->nama }}{{ $menu->status_aktif ? '' : ' (Nonaktif)' }}
                             </option>
                         @endforeach
@@ -58,19 +57,23 @@
                         <div class="col-md-4">
                             <label class="form-label">Takaran</label>
 
-                            <input type="number"
+                            <input
+                                type="number"
                                 name="takaran[]"
                                 class="form-control"
                                 step="0.01"
                                 min="0.01"
                                 placeholder="Masukkan takaran"
-                                required>
+                                required
+                            >
                         </div>
 
                         <div class="col-md-2 d-flex align-items-end">
-                            <button type="button"
+                            <button
+                                type="button"
                                 class="btn btn-outline-danger w-100 remove-ingredient"
-                                disabled>
+                                disabled
+                            >
                                 Hapus
                             </button>
                         </div>
@@ -104,7 +107,6 @@
 
                     <tbody>
                         @forelse ($recipes->groupBy('id_menu') as $menuRecipes)
-
                             @php
                                 $firstRecipe = $menuRecipes->first();
 
@@ -118,7 +120,6 @@
                             @endphp
 
                             <tr>
-                                {{-- MENU --}}
                                 <td class="fw-semibold">
                                     {{ $firstRecipe->menu->nama }}
                                 </td>
@@ -145,13 +146,9 @@
 
                                 <td>
                                     @if ($allActive)
-                                        <span class="badge bg-success">
-                                            Aktif
-                                        </span>
+                                        <span class="badge bg-success">Aktif</span>
                                     @elseif ($allInactive)
-                                        <span class="badge bg-secondary">
-                                            Nonaktif
-                                        </span>
+                                        <span class="badge bg-secondary">Nonaktif</span>
                                     @else
                                         <span class="badge bg-warning text-dark">
                                             Sebagian Aktif
@@ -161,36 +158,39 @@
 
                                 <td>
                                     <div class="d-flex flex-column gap-2">
-
-                                        {{-- AKTIF / NONAKTIF --}}
                                         <form
                                             action="{{ route('manajer.resep.menu.status', $firstRecipe->id_menu) }}"
-                                            method="POST">
+                                            method="POST"
+                                        >
                                             @csrf
                                             @method('PATCH')
 
-                                            <button type="submit"
-                                                class="btn btn-sm btn-outline-secondary w-100">
+                                            <button
+                                                type="submit"
+                                                class="btn btn-sm btn-outline-secondary w-100"
+                                            >
                                                 {{ $allActive ? 'Nonaktifkan' : 'Aktifkan' }}
                                             </button>
                                         </form>
 
                                         <form
-                                        action="{{ route('manajer.resep.menu.destroy', $firstRecipe->id_menu) }}"
-                                        method="POST"
-                                        onsubmit="return confirm('Yakin ingin menghapus seluruh resep menu {{ $firstRecipe->menu->nama }}?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100">
-                                            Hapus
-                                        </button>
-                                    </form>
+                                            action="{{ route('manajer.resep.menu.destroy', $firstRecipe->id_menu) }}"
+                                            method="POST"
+                                            onsubmit="return confirm('Yakin ingin menghapus seluruh resep menu {{ $firstRecipe->menu->nama }}?')"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
 
-
+                                            <button
+                                                type="submit"
+                                                class="btn btn-sm btn-outline-danger w-100"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
-
                         @empty
                             <tr>
                                 <td colspan="5" class="text-center text-muted py-4">
@@ -206,37 +206,46 @@
 @endsection
 
 @push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const container = document.getElementById('ingredient-container');
-        const addButton = document.getElementById('add-ingredient');
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const container = document.getElementById('ingredient-container');
+            const addButton = document.getElementById('add-ingredient');
 
-        addButton.addEventListener('click', function () {
-            const firstRow = container.querySelector('.ingredient-row');
-            const newRow = firstRow.cloneNode(true);
+            if (!container || !addButton) {
+                return;
+            }
 
-            newRow.querySelector('select').value = '';
-            newRow.querySelector('input').value = '';
-            newRow.querySelector('.remove-ingredient').disabled = false;
+            addButton.addEventListener('click', function () {
+                const firstRow = container.querySelector('.ingredient-row');
 
-            container.appendChild(newRow);
-            updateRemoveButtons();
-        });
+                if (!firstRow) {
+                    return;
+                }
 
-        container.addEventListener('click', function (event) {
-            if (event.target.classList.contains('remove-ingredient')) {
-                event.target.closest('.ingredient-row').remove();
+                const newRow = firstRow.cloneNode(true);
+
+                newRow.querySelector('select').value = '';
+                newRow.querySelector('input').value = '';
+                newRow.querySelector('.remove-ingredient').disabled = false;
+
+                container.appendChild(newRow);
                 updateRemoveButtons();
+            });
+
+            container.addEventListener('click', function (event) {
+                if (event.target.classList.contains('remove-ingredient')) {
+                    event.target.closest('.ingredient-row').remove();
+                    updateRemoveButtons();
+                }
+            });
+
+            function updateRemoveButtons() {
+                const rows = container.querySelectorAll('.ingredient-row');
+
+                rows.forEach(function (row) {
+                    row.querySelector('.remove-ingredient').disabled = rows.length === 1;
+                });
             }
         });
-
-        function updateRemoveButtons() {
-            const rows = container.querySelectorAll('.ingredient-row');
-
-            rows.forEach(function (row) {
-                row.querySelector('.remove-ingredient').disabled = rows.length === 1;
-            });
-        }
-    });
-</script>
+    </script>
 @endpush

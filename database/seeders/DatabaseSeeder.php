@@ -10,13 +10,12 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Run the application's database seeds.
      */
     public function run(): void
     {
         $this->call([
             UserSeeder::class,
-            DemoSeeder::class,
         ]);
     }
 }

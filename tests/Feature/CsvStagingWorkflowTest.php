@@ -47,8 +47,8 @@ class CsvStagingWorkflowTest extends TestCase
         $this->assertDatabaseCount('menus', 1);
         $this->assertDatabaseCount('reseps', 1);
 
-        $this->get('/manajer/import-csv')->assertNotFound();
-        $this->post('/manajer/import-csv')->assertNotFound();
+        $this->get('/manajer/import-csv')->assertRedirect('/login');
+        $this->post('/manajer/import-csv/bahan')->assertRedirect('/login');
     }
 
     public function test_invalid_recipe_rows_keep_the_menu_recipe_set_atomic(): void

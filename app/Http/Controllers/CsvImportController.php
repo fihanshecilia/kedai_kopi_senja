@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Services\CsvImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,15 +14,41 @@ class CsvImportController extends Controller
     private const CONFIG = [
         'bahan' => [
             'table' => 'staging_bahans',
-            'headers' => ['kode', 'nama_bahan', 'stok_awal', 'satuan', 'harga_per_satuan'],
+            'headers' => [
+                'kode',
+                'nama_bahan',
+                'stok_awal',
+                'satuan',
+                'harga_per_satuan',
+            ],
         ],
+
         'menu' => [
             'table' => 'staging_menus',
-            'headers' => ['kode', 'nama_menu', 'kategori', 'harga_jual'],
+            'headers' => [
+                'kode',
+                'nama_menu',
+                'kategori',
+                'harga_jual',
+            ],
         ],
+
         'resep' => [
             'table' => 'staging_reseps',
-            'headers' => ['kode_menu', 'nama_bahan', 'takaran', 'satuan'],
+            'headers' => [
+                'kode_menu',
+                'kode_bahan',
+                'nama_bahan',
+                'takaran',
+                'satuan',
+            ],
+
+            'legacy_headers' => [
+                'kode_menu',
+                'nama_bahan',
+                'takaran',
+                'satuan',
+            ],
         ],
     ];
 
@@ -36,14 +61,25 @@ class CsvImportController extends Controller
             'menu_categories',
         ] as $table) {
             if (! Schema::hasTable($table)) {
-                abort(500, "Tabel {$table} belum tersedia. Jalankan migrasi database terlebih dahulu.");
+                abort(
+                    500,
+                    "Tabel {$table} belum tersedia. Jalankan migrasi database terlebih dahulu."
+                );
             }
         }
 
         $summary = [
-            'bahan' => DB::table('staging_bahans')->whereNull('processed_at')->count(),
-            'menu' => DB::table('staging_menus')->whereNull('processed_at')->count(),
-            'resep' => DB::table('staging_reseps')->whereNull('processed_at')->count(),
+            'bahan' => DB::table('staging_bahans')
+                ->whereNull('processed_at')
+                ->count(),
+
+            'menu' => DB::table('staging_menus')
+                ->whereNull('processed_at')
+                ->count(),
+
+            'resep' => DB::table('staging_reseps')
+                ->whereNull('processed_at')
+                ->count(),
         ];
 
         return view('manajer.import-csv.index', compact('summary'));
@@ -73,7 +109,12 @@ class CsvImportController extends Controller
         $config = self::CONFIG[$type] ?? abort(404);
 
         $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
+            'file' => [
+                'required',
+                'file',
+                'mimes:csv,txt',
+                'max:5120',
+            ],
         ], [
             'file.required' => 'Pilih file CSV terlebih dahulu.',
             'file.mimes' => 'File harus berformat CSV.',
@@ -82,7 +123,7 @@ class CsvImportController extends Controller
 
         $rows = $this->readCsv(
             $request->file('file')->getRealPath(),
-            $config['headers']
+            $config
         );
 
         if ($rows === []) {
@@ -141,7 +182,7 @@ class CsvImportController extends Controller
             ->with('import_warnings', $result['peringatan']);
     }
 
-    private function readCsv(string $path, array $requiredHeaders): array
+    private function readCsv(string $path, array $config): array
     {
         $handle = fopen($path, 'r');
 
@@ -182,7 +223,13 @@ class CsvImportController extends Controller
                 $header
             );
 
-            if ($header !== $requiredHeaders) {
+            $isLegacyRecipe = isset($config['legacy_headers'])
+                && $header === $config['legacy_headers'];
+
+            if (
+                $header !== $config['headers'] &&
+                ! $isLegacyRecipe
+            ) {
                 throw ValidationException::withMessages([
                     'file' => 'Urutan atau nama kolom tidak sesuai template. Gunakan tombol Unduh Template.',
                 ]);
@@ -196,12 +243,15 @@ class CsvImportController extends Controller
 
                 if (
                     $values === [null] ||
-                    (count($values) === 1 && trim((string) $values[0]) === '')
+                    (
+                        count($values) === 1 &&
+                        trim((string) $values[0]) === ''
+                    )
                 ) {
                     continue;
                 }
 
-                if (count($values) !== count($requiredHeaders)) {
+                if (count($values) !== count($header)) {
                     throw ValidationException::withMessages([
                         'file' => "Jumlah kolom pada baris {$line} tidak sesuai template.",
                     ]);
@@ -209,8 +259,20 @@ class CsvImportController extends Controller
 
                 $row = [];
 
-                foreach ($requiredHeaders as $index => $column) {
+                foreach ($header as $index => $column) {
                     $row[$column] = trim((string) ($values[$index] ?? ''));
+                }
+
+                // Format lama tetap didukung.
+                if ($isLegacyRecipe) {
+                    $row['kode_bahan'] = '';
+                    $row = [
+                        'kode_menu' => $row['kode_menu'],
+                        'kode_bahan' => '',
+                        'nama_bahan' => $row['nama_bahan'],
+                        'takaran' => $row['takaran'],
+                        'satuan' => $row['satuan'],
+                    ];
                 }
 
                 $rows[] = $row;
