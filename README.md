@@ -94,22 +94,20 @@ Beberapa keputusan dalam pengembangan aplikasi Kedai Kopi Senja yang tidak dijel
 7. Stok minimum awal ditetapkan sebesar 0 jika tidak terdapat nilai yang ditentukan.
 8. Jika layanan supplier tidak dapat diakses atau API key tidak valid, sistem menggunakan harga terakhir yang tersimpan di database.
 
-## 7. LEMBAR SELF-CHECK
-
+7. LEMBAR SELF-CHECK
 Berikut merupakan hasil pemeriksaan fitur pada aplikasi Kedai Kopi Senja:
-| No. | Fitur yang Diperiksa | Status |
-| 1 | CRUD bahan, menu, dan resep | Teruji |
-| 2 | Pencatatan stok masuk, pengaturan batas minimum per bahan, dan daftar bahan menipis | Teruji |
-| 3 | Pesanan dengan beberapa item, pengurangan stok sesuai resep × jumlah porsi, serta larangan memesan menu tanpa resep atau menu nonaktif | Teruji |
-| 4 | Pesanan ditolak apabila stok bahan tidak mencukupi, termasuk perhitungan kebutuhan gabungan antaritem | Teruji |
-| 5 | Menu otomatis berstatus Habis apabila bahan tidak mencukupi untuk satu porsi | Teruji |
-| 6 | Pembatalan pesanan hanya oleh Kasir saat status Baru dan stok dikembalikan | Teruji |
-| 7 | Perhitungan service charge 5%, pajak 10%, dan total pembayaran pada struk | Teruji |
-| 8 | Struk transaksi lama tidak berubah ketika harga jual menu diperbarui | Teruji |
-| 9 | Perhitungan HPP dan margin, laporan penjualan per menu, serta pembatasan hak akses Manajer dan Kasir | Teruji |
-| 10 | Impor CSV, normalisasi satuan, pencocokan nama bahan, penanganan bahan tidak dikenal, dan batas minimum awal 0 | Teruji |
-| 11 | Sinkronisasi harga Supplier dan penggunaan harga terakhir apabila layanan tidak dapat diakses | Teruji |
-| 12 | Pendaftaran akun pelanggan, login, penggantian password, reset password oleh Kasir, dan logout | Belum sepenuhnya |
+1. CRUD bahan, menu, dan resep = Teruji
+2. Pencatatan stok masuk, pengaturan batas minimum per bahan, dan daftar bahan menipis = Teruji
+3. Pesanan dengan beberapa item, pengurangan stok sesuai resep × jumlah porsi, serta larangan memesan menu tanpa resep atau menu nonaktif = Teruji
+4. Pesanan ditolak apabila stok bahan tidak mencukupi, termasuk perhitungan kebutuhan gabungan antaritem = Teruji
+5. Menu otomatis berstatus Habis apabila bahan tidak mencukupi untuk satu porsi = Teruji
+6. Pembatalan pesanan hanya oleh Kasir saat status Baru dan stok dikembalikan = Teruji
+7. Perhitungan service charge 5%, pajak 10%, dan total pembayaran pada struk = Teruji
+8. Struk transaksi lama tidak berubah ketika harga jual menu diperbarui = Teruji
+9. Perhitungan HPP dan margin, laporan penjualan per menu, serta pembatasan hak akses Manajer dan Kasir = Teruji
+10. Impor CSV, normalisasi satuan, pencocokan nama bahan, penanganan bahan tidak dikenal, dan batas minimum awal 0 = Teruji
+11. Sinkronisasi harga Supplier dan penggunaan harga terakhir apabila layanan tidak dapat diakses = Teruji
+12. Pendaftaran akun pelanggan, login, penggantian password, reset password oleh Kasir, dan logout = Belum sepenuhnya
 
 8. BELUM SELESAI / KETERBATASAN
 fitur utama website Kedai Kopi Senja telah selesai dikembangkan dan diuji, fitur reset pelanggan tidak selesai.
