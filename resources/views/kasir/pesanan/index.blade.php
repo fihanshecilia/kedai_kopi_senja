@@ -10,6 +10,9 @@
     <div class="card mb-4 pos-form">
         <div class="card-body">
             <h2 class="h5">Buat transaksi</h2>
+            @if ($happyHour)
+                <div class="alert alert-info py-2">Happy Hour aktif: diskon 20% untuk setiap item kategori Minuman.</div>
+            @endif
             <form action="{{ route('kasir.pesanan.store') }}" method="POST" id="order-form">
                 @csrf
                 <div class="row g-4 align-items-start">
@@ -24,15 +27,30 @@
                                         <div class="card-body d-flex flex-column">
                                             <h3 class="h6">{{ $menu->nama }}</h3>
                                             <div class="text-muted small mb-2">{{ $menu->kategori }} · {{ $menu->status_ketersediaan === 'tersedia' ? 'Tersedia' : 'Habis' }}</div>
-                                            <div class="fw-semibold mb-3">Rp {{ number_format($menu->harga_jual, 0, ',', '.') }}</div>
+                                            <div class="fw-semibold mb-2">Rp {{ number_format($menu->harga_jual, 0, ',', '.') }}</div>
+                                            @php($isDrink = mb_strtolower(trim($menu->kategori)) === 'minuman')
                                             <button
                                                 class="btn btn-sm btn-outline-primary mt-auto add-menu"
                                                 type="button"
                                                 data-id="{{ $menu->id_menu }}"
                                                 data-name="{{ $menu->nama }}"
+                                                data-size="reguler"
                                                 data-price="{{ $menu->harga_jual }}"
+                                                data-discount="{{ $happyHour && $isDrink ? 20 : 0 }}"
                                                 @disabled($menu->status_ketersediaan !== 'tersedia')
-                                            >{{ $menu->status_ketersediaan === 'tersedia' ? 'Tambah ke keranjang' : 'Stok habis' }}</button>
+                                            >{{ $menu->status_ketersediaan === 'tersedia' ? 'Tambah Reguler' : 'Stok habis' }}</button>
+                                            @if ($isDrink)
+                                                <button
+                                                    class="btn btn-sm btn-outline-secondary mt-2 add-menu"
+                                                    type="button"
+                                                    data-id="{{ $menu->id_menu }}"
+                                                    data-name="{{ $menu->nama }}"
+                                                    data-size="large"
+                                                    data-price="{{ (float) $menu->harga_jual + 5000 }}"
+                                                    data-discount="{{ $happyHour ? 20 : 0 }}"
+                                                    @disabled($menu->status_ketersediaan !== 'tersedia')
+                                                >Tambah Large (+Rp 5.000)</button>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -64,7 +82,9 @@
                                 </div>
                                 <div id="cart-hidden-fields"></div>
                                 <div class="text-end my-3" aria-live="polite">
-                                    <div>Subtotal: <span id="cart-subtotal">Rp 0</span></div>
+                                    <div>Subtotal sebelum diskon: <span id="cart-gross">Rp 0</span></div>
+                                    <div>Diskon Happy Hour: -<span id="cart-discount">Rp 0</span></div>
+                                    <div>Subtotal setelah diskon: <span id="cart-subtotal">Rp 0</span></div>
                                     <div>Service (5%): <span id="cart-service">Rp 0</span></div>
                                     <div>Pajak (10%): <span id="cart-tax">Rp 0</span></div>
                                     <div class="fs-5 fw-bold">Total: <span id="cart-total">Rp 0</span></div>
@@ -143,14 +163,20 @@
             cartBody.replaceChildren();
             hiddenFields.replaceChildren();
             let subtotal = 0;
+            let grossSubtotal = 0;
+            let discount = 0;
             let index = 0;
 
-            for (const [id, item] of cart) {
-                const lineTotal = item.price * item.quantity;
+            for (const [key, item] of cart) {
+                const grossLineTotal = item.price * item.quantity;
+                const lineDiscount = grossLineTotal * item.discount / 100;
+                const lineTotal = grossLineTotal - lineDiscount;
                 subtotal += lineTotal;
+                grossSubtotal += grossLineTotal;
+                discount += lineDiscount;
                 const row = document.createElement('tr');
                 const nameCell = document.createElement('td');
-                nameCell.textContent = item.name;
+                nameCell.textContent = `${item.name} (${item.size === 'large' ? 'Large' : 'Reguler'})`;
                 const quantityCell = document.createElement('td');
                 const quantityInput = document.createElement('input');
                 quantityInput.className = 'form-control cart-quantity';
@@ -175,14 +201,18 @@
                 removeButton.textContent = 'Hapus';
                 removeButton.addEventListener('click', () => {
                     if (!window.confirm('Apakah Anda yakin ingin menghapus data ini?')) return;
-                    cart.delete(id);
+                    cart.delete(key);
                     renderCart();
                 });
                 actionCell.append(removeButton);
                 row.append(nameCell, quantityCell, priceCell, totalCell, actionCell);
                 cartBody.append(row);
 
-                for (const [field, value] of [['id_menu', id], ['jumlah', item.quantity]]) {
+                for (const [field, value] of [
+                    ['id_menu', item.id],
+                    ['jumlah', item.quantity],
+                    ['ukuran', item.size],
+                ]) {
                     const input = document.createElement('input');
                     input.type = 'hidden';
                     input.name = `items[${index}][${field}]`;
@@ -204,7 +234,9 @@
 
             const service = Math.round(subtotal * 0.05);
             const tax = Math.round((subtotal + service) * 0.10);
+            document.getElementById('cart-gross').textContent = money(grossSubtotal);
             document.getElementById('cart-subtotal').textContent = money(subtotal);
+            document.getElementById('cart-discount').textContent = money(discount);
             document.getElementById('cart-service').textContent = money(service);
             document.getElementById('cart-tax').textContent = money(tax);
             document.getElementById('cart-total').textContent = money(subtotal + service + tax);
@@ -213,13 +245,17 @@
 
         document.querySelectorAll('.add-menu').forEach((button) => {
             button.addEventListener('click', () => {
-                const item = cart.get(button.dataset.id) || {
+                const key = `${button.dataset.id}:${button.dataset.size}`;
+                const item = cart.get(key) || {
+                    id: button.dataset.id,
                     name: button.dataset.name,
+                    size: button.dataset.size,
                     price: Number(button.dataset.price),
+                    discount: Number(button.dataset.discount),
                     quantity: 0,
                 };
                 if (item.quantity < 100) item.quantity++;
-                cart.set(button.dataset.id, item);
+                cart.set(key, item);
                 renderCart();
             });
         });

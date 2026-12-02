@@ -8,15 +8,16 @@ use App\Models\Pesanan;
 use App\Models\PesananBahan;
 use App\Models\Resep;
 use App\Models\StokMasuk;
+use App\Models\StokPenyesuaian;
 use App\Services\OrderService;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use JsonException;
 use RuntimeException;
 
 class BahanController extends Controller
@@ -34,12 +35,18 @@ class BahanController extends Controller
             ->latest('id')
             ->paginate(10, ['*'], 'stock_page')
             ->withQueryString();
+        $stockAdjustments = StokPenyesuaian::with(['bahan', 'user'])
+            ->latest('created_at')
+            ->latest('id')
+            ->paginate(10, ['*'], 'adjustment_page')
+            ->withQueryString();
 
         return view('manajer.bahan.index', compact(
             'bahans',
             'allBahans',
             'activeBahans',
-            'stockEntries'
+            'stockEntries',
+            'stockAdjustments'
         ));
     }
 
@@ -112,9 +119,10 @@ class BahanController extends Controller
             || (float) $bahan->stok > 0
             || (float) $bahan->stok_direservasi > 0
             || PesananBahan::where('id_bahan', $bahan->id_bahan)->exists()
+            || $bahan->stokPenyesuaians()->exists()
         ) {
             return back()->withErrors([
-                'bahan' => 'Bahan tidak dapat dihapus karena sudah dipakai pada resep, stok masuk, atau pesanan.',
+                'bahan' => 'Bahan tidak dapat dihapus karena sudah dipakai pada resep, stok, penyesuaian, atau pesanan.',
             ]);
         }
 
@@ -167,6 +175,43 @@ class BahanController extends Controller
         $orders->refreshMenuAvailability();
 
         return back()->with('success', 'Stok masuk berhasil dicatat.');
+    }
+
+    public function adjustStock(Request $request, OrderService $orders)
+    {
+        $data = $request->validate([
+            'id_bahan' => ['required', 'integer', Rule::exists('bahans', 'id_bahan')],
+            'jenis' => ['required', Rule::in(['penambahan', 'pengurangan'])],
+            'jumlah' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
+            'alasan' => ['required', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($data, $request) {
+            $bahan = Bahan::whereKey($data['id_bahan'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($data['jenis'] === 'pengurangan') {
+                $availableStock = (float) $bahan->stok - (float) $bahan->stok_direservasi;
+                if ($availableStock < (float) $data['jumlah']) {
+                    throw ValidationException::withMessages([
+                        'jumlah' => 'Pengurangan tidak boleh melebihi stok yang tersedia di luar reservasi pesanan.',
+                    ]);
+                }
+                $bahan->decrement('stok', $data['jumlah']);
+            } else {
+                $bahan->increment('stok', $data['jumlah']);
+            }
+
+            StokPenyesuaian::create([
+                ...$data,
+                'user_id' => $request->user()->id,
+            ]);
+        });
+
+        $orders->refreshMenuAvailability();
+
+        return back()->with('success', 'Penyesuaian stok berhasil dicatat.');
     }
 
     public function recipes(Request $request)
@@ -430,6 +475,22 @@ public function destroyMenuRecipe(Menu $menu, OrderService $orders)
                     <= (float) $bahan->batas_minimum
             );
 
+        $hourCounts = Pesanan::whereDate('created_at', '>=', $from)
+            ->whereDate('created_at', '<=', $to)
+            ->get(['created_at'])
+            ->countBy(fn (Pesanan $order) => $order->created_at->format('H'));
+        $peakCount = max(1, (int) $hourCounts->max());
+        $hourlyOrders = collect(range(0, 23))
+            ->map(function (int $hour) use ($hourCounts, $peakCount) {
+                $count = (int) $hourCounts->get(str_pad((string) $hour, 2, '0', STR_PAD_LEFT), 0);
+
+                return [
+                    'jam' => sprintf('%02d:00–%02d:00', $hour, ($hour + 1) % 24),
+                    'jumlah' => $count,
+                    'persentase' => (int) round($count / $peakCount * 100),
+                ];
+            });
+
         return view('manajer.laporan.index', compact(
             'from',
             'to',
@@ -437,38 +498,78 @@ public function destroyMenuRecipe(Menu $menu, OrderService $orders)
             'margins',
             'lowStock',
             'transactionCount',
-            'totalRevenue'
+            'totalRevenue',
+            'hourlyOrders'
         ));
     }
 
     public function syncPrices()
     {
-        $endpoint = config('services.supplier.price_endpoint');
-        $apiKey = config('services.supplier.api_key');
+        $baseUrl = config('services.layanan.url');
+        $apiKey = config('services.layanan.api_key');
 
-        if (! $endpoint || ! $apiKey) {
+        if (! $baseUrl || ! $apiKey) {
             Log::warning(
-                'Sinkronisasi harga supplier tidak dijalankan karena endpoint atau API key belum dikonfigurasi.'
+                'Sinkronisasi harga supplier tidak dijalankan karena LAYANAN_URL atau LAYANAN_API_KEY belum dikonfigurasi.'
             );
 
             return back()->with(
                 'supplier_fallback',
-                'SUPPLIER_PRICE_ENDPOINT dan SUPPLIER_API_KEY harus dikonfigurasi. Harga terakhir yang tersimpan tetap digunakan.'
+                'Konfigurasikan LAYANAN_URL dan LAYANAN_API_KEY di .env. Harga terakhir yang tersimpan tetap digunakan.'
             );
         }
 
         try {
-            $response = Http::timeout(8)
-                ->withToken((string) $apiKey)
-                ->get($endpoint)
-                ->throw();
+            $response = Http::acceptJson()
+                ->withHeaders(['X-API-Key' => (string) $apiKey])
+                ->connectTimeout(3)
+                ->timeout(8)
+                ->get(rtrim((string) $baseUrl, '/').'/harga-bahan');
 
-            $rows = $response->json('data');
-
-            if (! is_array($rows)) {
+            if ($response->status() === 401) {
+                throw new RuntimeException('API Key ditolak oleh Supplier (HTTP 401).');
+            }
+            if (! $response->successful()) {
                 throw new RuntimeException(
-                    'Respons supplier harus memiliki array "data".'
+                    "Supplier merespons HTTP {$response->status()}."
                 );
+            }
+            if (! str_contains(
+                mb_strtolower((string) $response->header('Content-Type')),
+                'application/json'
+            )) {
+                throw new RuntimeException('Supplier tidak mengembalikan Content-Type JSON.');
+            }
+
+            $contentType = mb_strtolower((string) $response->header('Content-Type'));
+            if (str_contains($contentType, 'charset=')
+                && ! str_contains($contentType, 'charset=utf-8')) {
+                throw new RuntimeException('Respons Supplier bukan UTF-8.');
+            }
+
+            $payload = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
+            $rows = is_array($payload) ? ($payload['data'] ?? null) : null;
+            if (! is_array($payload)
+                || ! is_array($rows)
+                || ! array_is_list($rows)
+                || $rows === []
+                || ! isset($payload['diperbarui'])
+                || ! is_string($payload['diperbarui'])) {
+                throw new RuntimeException(
+                    'Format respons Supplier tidak valid; wajib memuat tanggal "diperbarui" dan array "data".'
+                );
+            }
+
+            $supplierUpdatedAt = \DateTimeImmutable::createFromFormat(
+                '!Y-m-d',
+                $payload['diperbarui'],
+                new \DateTimeZone(config('app.timezone'))
+            );
+            $dateErrors = \DateTimeImmutable::getLastErrors();
+            if (! $supplierUpdatedAt
+                || $supplierUpdatedAt->format('Y-m-d') !== $payload['diperbarui']
+                || ($dateErrors !== false && ($dateErrors['warning_count'] || $dateErrors['error_count']))) {
+                throw new RuntimeException('Tanggal pembaruan Supplier tidak valid.');
             }
 
             $seenNames = [];
@@ -476,16 +577,19 @@ public function destroyMenuRecipe(Menu $menu, OrderService $orders)
             foreach ($rows as $row) {
                 if (
                     ! is_array($row)
-                    || ! isset($row['nama'], $row['harga_satuan'])
+                    || ! isset($row['nama'], $row['satuan_dasar'], $row['harga_per_satuan'])
+                    || ! is_string($row['nama'])
+                    || ! is_string($row['satuan_dasar'])
                     || trim((string) $row['nama']) === ''
-                    || ! is_numeric($row['harga_satuan'])
-                    || ! is_finite((float) $row['harga_satuan'])
-                    || (float) $row['harga_satuan'] <= 0
-                    || round((float) $row['harga_satuan'], 2)
-                        != (float) $row['harga_satuan']
+                    || ! in_array($row['satuan_dasar'], ['g', 'ml', 'pcs'], true)
+                    || ! is_numeric($row['harga_per_satuan'])
+                    || ! is_finite((float) $row['harga_per_satuan'])
+                    || (float) $row['harga_per_satuan'] <= 0
+                    || round((float) $row['harga_per_satuan'], 2)
+                        != (float) $row['harga_per_satuan']
                 ) {
                     throw new RuntimeException(
-                        'Supplier mengembalikan format nama/harga_satuan yang tidak valid.'
+                        'Format salah satu baris Supplier tidak valid; nama, satuan_dasar, dan harga_per_satuan wajib cocok dengan satuan dasar g, ml, atau pcs.'
                     );
                 }
 
@@ -501,12 +605,24 @@ public function destroyMenuRecipe(Menu $menu, OrderService $orders)
 
                 $seenNames[$normalizedName] = true;
             }
-        } catch (
-            ConnectionException
-            | RequestException
-            | \InvalidArgumentException
-            | RuntimeException $exception
-        ) {
+
+            $localBahans = Bahan::whereIn('nama_normalized', array_keys($seenNames))
+                ->get()
+                ->keyBy('nama_normalized');
+            foreach ($rows as $row) {
+                $normalizedName = $this->normalizeName((string) $row['nama']);
+                $bahan = $localBahans->get($normalizedName);
+                if ($bahan && $bahan->satuan_dasar !== $row['satuan_dasar']) {
+                    throw new RuntimeException(
+                        "Satuan Supplier untuk {$bahan->nama} tidak cocok dengan satuan dasar bahan lokal."
+                    );
+                }
+            }
+        } catch (ConnectionException $exception) {
+            $isTimeout = str_contains(mb_strtolower($exception->getMessage()), 'timed out');
+            $reason = $isTimeout
+                ? 'Koneksi Supplier timeout.'
+                : 'Koneksi ke Supplier gagal.';
             Log::warning(
                 'Sinkronisasi harga supplier gagal; harga tersimpan tetap digunakan.',
                 [
@@ -517,32 +633,73 @@ public function destroyMenuRecipe(Menu $menu, OrderService $orders)
 
             return back()->with(
                 'supplier_fallback',
-                'Supplier tidak dapat dihubungi. Harga terakhir yang tersimpan tetap digunakan.'
+                "{$reason} Harga terakhir yang tersimpan tetap digunakan."
+            );
+        } catch (JsonException | RuntimeException | \InvalidArgumentException $exception) {
+            Log::warning(
+                'Sinkronisasi harga supplier gagal; harga tersimpan tetap digunakan.',
+                [
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]
+            );
+
+            return back()->with(
+                'supplier_fallback',
+                "{$exception->getMessage()} Harga terakhir yang tersimpan tetap digunakan."
             );
         }
 
-        DB::transaction(function () use ($rows) {
-            foreach ($rows as $row) {
-                $bahan = Bahan::where(
-                    'nama_normalized',
-                    $this->normalizeName((string) $row['nama'])
-                )
-                    ->lockForUpdate()
-                    ->first();
+        try {
+            $updatedCount = DB::transaction(function () use ($rows, $supplierUpdatedAt) {
+                $updatedCount = 0;
+                foreach ($rows as $row) {
+                    $bahan = Bahan::where(
+                        'nama_normalized',
+                        $this->normalizeName((string) $row['nama'])
+                    )
+                        ->lockForUpdate()
+                        ->first();
 
-                if ($bahan) {
-                    $bahan->update([
-                        'harga_satuan' => $row['harga_satuan'],
-                        'harga_tersedia' => true,
-                        'harga_diperbarui_pada' => now(),
-                    ]);
+                    if ($bahan) {
+                        if ($bahan->satuan_dasar !== $row['satuan_dasar']) {
+                            throw new RuntimeException(
+                                "Satuan Supplier untuk {$bahan->nama} tidak cocok dengan satuan dasar bahan lokal."
+                            );
+                        }
+                        $bahan->update([
+                            'harga_satuan' => $row['harga_per_satuan'],
+                            'harga_tersedia' => true,
+                            'harga_diperbarui_pada' => $supplierUpdatedAt,
+                        ]);
+                        $updatedCount++;
+                    }
                 }
-            }
-        });
+
+                return $updatedCount;
+            });
+        } catch (RuntimeException $exception) {
+            Log::warning(
+                'Sinkronisasi harga supplier gagal saat pencocokan data; harga tersimpan tetap digunakan.',
+                ['message' => $exception->getMessage()]
+            );
+
+            return back()->with(
+                'supplier_fallback',
+                "{$exception->getMessage()} Harga terakhir yang tersimpan tetap digunakan."
+            );
+        }
+
+        if ($updatedCount === 0) {
+            return back()->with(
+                'supplier_fallback',
+                'Tidak ada bahan Supplier yang cocok dengan data lokal. Harga terakhir yang tersimpan tetap digunakan.'
+            );
+        }
 
         return back()->with(
             'success',
-            'Harga bahan berhasil disinkronkan.'
+            "{$updatedCount} harga bahan berhasil disinkronkan; tanggal data Supplier {$supplierUpdatedAt->format('d-m-Y')}."
         );
     }
 

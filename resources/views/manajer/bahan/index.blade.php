@@ -26,12 +26,12 @@
         </div></div></div>
         <div class="col-xl-6"><div class="card supplier-card h-100"><div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div><div class="d-flex align-items-center gap-2"><h2 class="h6 mb-0">Harga Supplier</h2>
-                @if (config('services.supplier.price_endpoint') && config('services.supplier.api_key'))
-                    <span class="badge text-bg-success">Terkonfigurasi</span>
+                @if (config('services.layanan.url') && config('services.layanan.api_key'))
+                    <span class="badge text-bg-success">Konfigurasi tersedia</span>
                 @else
                     <span class="badge text-bg-warning">Belum dikonfigurasi</span>
                 @endif
-            </div><p class="text-muted small mb-0 mt-2">Sinkronisasi memperbarui harga bahan yang cocok.</p></div>
+            </div><p class="text-muted small mb-0 mt-2">
             <form action="{{ route('manajer.harga.sync') }}" method="POST">
                 @csrf
                 <button class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sinkronkan</button>
@@ -61,6 +61,60 @@
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div><h2 class="h5 mb-1">Riwayat stok masuk</h2><p class="text-muted small mb-0">Catatan penerimaan stok terbaru.</p></div>
+    </div></div>
+
+    <div class="card mb-4"><div class="card-body">
+                <div class="section-heading"><span class="stat-icon stat-icon-warning"><i class="bi bi-sliders" aria-hidden="true"></i></span><div><h2 class="h5 mb-1">Penyesuaian stok</h2><p class="text-muted small mb-0">Catat bahan rusak atau hasil opname. Pengurangan tidak dapat memakai stok yang sudah direservasi pesanan.</p></div></div>
+                <form action="{{ route('manajer.penyesuaian-stok.store') }}" method="POST" class="row g-2 mb-4">
+                    @csrf
+                    <div class="col-md-4">
+                        <label class="form-label" for="adjustment-ingredient">Bahan</label>
+                        <select class="form-select" id="adjustment-ingredient" name="id_bahan" required>
+                            <option value="">Pilih bahan</option>
+                            @foreach ($activeBahans as $bahan)
+                                <option value="{{ $bahan->id_bahan }}">{{ $bahan->nama }} ({{ $bahan->satuan_dasar }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="adjustment-type">Jenis</label>
+                        <select class="form-select" id="adjustment-type" name="jenis" required>
+                            <option value="penambahan">Tambah</option>
+                            <option value="pengurangan">Kurangi</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="adjustment-quantity">Jumlah</label>
+                        <input class="form-control" id="adjustment-quantity" type="number" step="0.01" min="0.01" name="jumlah" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="adjustment-reason">Alasan (wajib)</label>
+                        <input class="form-control" id="adjustment-reason" name="alasan" maxlength="500" required>
+                    </div>
+                    <div class="col-12"><button class="btn btn-outline-primary">Simpan penyesuaian</button></div>
+                </form>
+
+                <h3 class="h6">Riwayat penyesuaian</h3>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Alasan</th><th>Dicatat oleh</th></tr></thead>
+                        <tbody>
+                            @forelse ($stockAdjustments as $adjustment)
+                                <tr>
+                                    <td>{{ $adjustment->created_at->format('d-m-Y H:i') }}</td>
+                                    <td>{{ $adjustment->bahan?->nama ?? 'Bahan tidak tersedia' }}</td>
+                                    <td>{{ ucfirst($adjustment->jenis) }}</td>
+                                    <td>{{ number_format($adjustment->jumlah, 2, ',', '.') }} {{ $adjustment->bahan?->satuan_dasar }}</td>
+                                    <td>{{ $adjustment->alasan }}</td>
+                                    <td>{{ $adjustment->user?->name ?? 'Akun tidak tersedia' }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="text-center text-muted py-3">Belum ada penyesuaian stok.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                <div class="table-pagination">{{ $stockAdjustments->onEachSide(1)->links('pagination::bootstrap-5') }}</div>
                 <span class="badge text-bg-light">{{ $stockEntries->total() }} catatan</span>
             </div>
             <div class="table-responsive">

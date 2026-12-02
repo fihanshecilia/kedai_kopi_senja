@@ -90,12 +90,13 @@ class ManagerCashierIntegrationTest extends TestCase
 
         Auth::login($manager);
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'integration-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'integration-key',
         ]);
         Http::fake([
-            'https://supplier.invalid/prices' => Http::response([
-                'data' => [['nama' => 'Biji Baru', 'harga_satuan' => 300]],
+            'https://supplier.invalid/harga-bahan' => Http::response([
+                'diperbarui' => '2026-11-01',
+                'data' => [['nama' => 'Biji Baru', 'satuan_dasar' => 'g', 'harga_per_satuan' => 300]],
             ]),
         ]);
         $this->post('/manajer/sinkronisasi-harga')->assertSessionHas('success');

@@ -43,4 +43,22 @@
         <h2 class="h5">Bahan menipis</h2>
         <ul class="mb-0">@forelse ($lowStock as $bahan)<li>{{ $bahan->nama }}: tersedia {{ $bahan->stok - $bahan->stok_direservasi }} {{ $bahan->satuan_dasar }} (minimum {{ $bahan->batas_minimum }})</li>@empty<li>Tidak ada bahan menipis.</li>@endforelse</ul>
     </div></div>
+    <div class="card mt-4"><div class="card-body">
+        <h2 class="h5">Jam ramai</h2>
+        <p class="text-muted small">Jumlah pesanan yang dibuat per jam pada rentang tanggal terpilih.</p>
+        <div class="table-responsive"><table class="table align-middle">
+            <thead><tr><th>Jam</th><th>Jumlah pesanan</th><th>Volume</th></tr></thead>
+            <tbody>
+                @foreach ($hourlyOrders as $hour)
+                    <tr>
+                        <td>{{ $hour['jam'] }}</td>
+                        <td>{{ $hour['jumlah'] }}</td>
+                        <td><div class="progress" role="progressbar" aria-label="Volume pesanan {{ $hour['jam'] }}" aria-valuenow="{{ $hour['jumlah'] }}" aria-valuemin="0" aria-valuemax="{{ max(1, $hourlyOrders->max('jumlah')) }}">
+                            <div class="progress-bar bg-warning" style="width: {{ $hour['persentase'] }}%"></div>
+                        </div></td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table></div>
+    </div></div>
 @endsection

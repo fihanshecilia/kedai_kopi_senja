@@ -19,9 +19,20 @@ class OrderService
         ?string $orderName = null,
     ): Pesanan {
         $result = DB::transaction(function () use ($items, $paymentMethod, $orderName) {
-            $quantities = collect($items)->mapWithKeys(fn ($item) => [
-                (int) $item['id_menu'] => (int) $item['jumlah'],
-            ]);
+            $lines = collect($items)
+                ->map(fn ($item) => [
+                    'id_menu' => (int) $item['id_menu'],
+                    'jumlah' => (int) $item['jumlah'],
+                    'ukuran' => $item['ukuran'] ?? 'reguler',
+                ])
+                ->groupBy(fn ($item) => $item['id_menu'].'-'.$item['ukuran'])
+                ->map(fn ($group) => [
+                    ...$group->first(),
+                    'jumlah' => $group->sum('jumlah'),
+                ])
+                ->values();
+            $quantities = $lines->groupBy('id_menu')
+                ->map(fn ($group) => $group->sum('jumlah'));
             $menus = Menu::query()
                 ->whereIn('id_menu', $quantities->keys())
                 ->orderBy('id_menu')
@@ -36,6 +47,16 @@ class OrderService
             foreach ($menus as $menu) {
                 if (! $menu->status_aktif) {
                     return ['error' => "Menu {$menu->nama} sedang nonaktif."];
+                }
+            }
+
+            foreach ($lines as $line) {
+                if (! in_array($line['ukuran'], ['reguler', 'large'], true)) {
+                    return ['error' => 'Ukuran menu tidak valid.'];
+                }
+                if ($line['ukuran'] === 'large'
+                    && mb_strtolower(trim($menus[$line['id_menu']]->kategori)) !== 'minuman') {
+                    return ['error' => 'Ukuran Large hanya tersedia untuk kategori Minuman.'];
                 }
             }
 
@@ -59,28 +80,33 @@ class OrderService
                 }
             }
 
-            $requirements = [];
-            foreach ($recipes as $menuId => $menuRecipes) {
-                foreach ($menuRecipes as $recipe) {
-                    $requirements[$recipe->id_bahan] = round(
-                        ($requirements[$recipe->id_bahan] ?? 0)
-                            + round((float) $recipe->takaran * $quantities[$menuId], 2),
-                        2,
-                    );
-                }
-            }
-            ksort($requirements);
-
+            $ingredientIds = $recipes->flatten(1)->pluck('id_bahan')->unique()->sort()->values();
             $bahans = Bahan::query()
-                ->whereIn('id_bahan', array_keys($requirements))
+                ->whereIn('id_bahan', $ingredientIds)
                 ->orderBy('id_bahan')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id_bahan');
 
-            if ($bahans->count() !== count($requirements)) {
+            if ($bahans->count() !== $ingredientIds->count()) {
                 return ['error' => 'Resep mengacu pada bahan yang tidak tersedia.'];
             }
+
+            $requirements = [];
+            foreach ($lines as $line) {
+                foreach ($recipes[$line['id_menu']] as $recipe) {
+                    $multiplier = $line['ukuran'] === 'large'
+                        && in_array($bahans[$recipe->id_bahan]->satuan_dasar, ['g', 'ml'], true)
+                            ? 1.5
+                            : 1;
+                    $requirements[$recipe->id_bahan] = round(
+                        ($requirements[$recipe->id_bahan] ?? 0)
+                            + round((float) $recipe->takaran * $line['jumlah'] * $multiplier, 2),
+                        2,
+                    );
+                }
+            }
+            ksort($requirements);
 
             foreach ($requirements as $bahanId => $required) {
                 $bahan = $bahans[$bahanId];
@@ -94,11 +120,32 @@ class OrderService
                 }
             }
 
+            $orderTime = now()->format('H:i');
+            $happyHour = $orderTime >= '14:00' && $orderTime < '16:00';
             $subtotal = 0;
-            foreach ($quantities as $menuId => $quantity) {
-                $subtotal += (float) $menus[$menuId]->harga_jual * $quantity;
+            $discount = 0;
+            $pricedLines = [];
+            foreach ($lines as $line) {
+                $menu = $menus[$line['id_menu']];
+                $unitPrice = (float) $menu->harga_jual
+                    + ($line['ukuran'] === 'large' ? 5000 : 0);
+                $discountPercent = $happyHour
+                    && mb_strtolower(trim($menu->kategori)) === 'minuman'
+                        ? 20
+                        : 0;
+                $grossLineTotal = round($unitPrice * $line['jumlah'], 2);
+                $lineDiscount = round($grossLineTotal * $discountPercent / 100, 2);
+                $subtotal += $grossLineTotal - $lineDiscount;
+                $discount += $lineDiscount;
+                $pricedLines[] = [
+                    ...$line,
+                    'harga_satuan' => $unitPrice,
+                    'diskon_persen' => $discountPercent,
+                    'subtotal' => $grossLineTotal - $lineDiscount,
+                ];
             }
             $subtotal = round($subtotal, 2);
+            $discount = round($discount, 2);
             $service = round($subtotal * 0.05, 2);
             $tax = round(($subtotal + $service) * 0.10, 2);
 
@@ -108,20 +155,23 @@ class OrderService
                 'status' => 'baru',
                 'metode_pembayaran' => $paymentMethod,
                 'subtotal' => $subtotal,
+                'diskon' => $discount,
                 'service' => $service,
                 'pajak' => $tax,
                 'sumber' => 'kasir',
             ]);
 
-            foreach ($quantities as $menuId => $quantity) {
-                $menu = $menus[$menuId];
+            foreach ($pricedLines as $line) {
+                $menu = $menus[$line['id_menu']];
                 DetailPesanan::create([
                     'id_pesanan' => $order->id,
-                    'id_menu' => $menuId,
+                    'id_menu' => $line['id_menu'],
                     'nama_menu' => $menu->nama,
-                    'jumlah' => $quantity,
-                    'harga_satuan' => $menu->harga_jual,
-                    'subtotal' => (float) $menu->harga_jual * $quantity,
+                    'ukuran' => $line['ukuran'],
+                    'jumlah' => $line['jumlah'],
+                    'harga_satuan' => $line['harga_satuan'],
+                    'diskon_persen' => $line['diskon_persen'],
+                    'subtotal' => $line['subtotal'],
                 ]);
             }
 

@@ -84,6 +84,10 @@
                     </button>
                 </form>
 
+                <p class="text-center mt-3 mb-0">
+                    <a href="{{ route('password.request') }}">Lupa password?</a>
+                </p>
+
                 <p class="login-help">
                     <i class="bi bi-shield-lock" aria-hidden="true"></i>
                     Hanya akun Manajer dan Kasir yang dapat masuk.

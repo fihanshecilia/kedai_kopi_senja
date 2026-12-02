@@ -207,9 +207,6 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
 
-                <form action="{{ route('password.update') }}" method="POST">
-                    @csrf
-
                     <div class="modal-header">
                         <div>
                             <div class="eyebrow">PENGATURAN AKUN</div>
@@ -228,9 +225,29 @@
                     <div class="modal-body">
 
                         <p class="text-muted">
-                            Perbarui kata sandi akun {{ Auth::user()->name }}.
+                            Kelola email pemulihan dan password akun {{ Auth::user()->name }}.
                         </p>
 
+                        <form action="{{ route('account.email.update') }}" method="POST">
+                            @csrf
+                            <div class="mb-2">
+                                <label class="form-label" for="account-email">Email pemulihan</label>
+                                <input id="account-email"
+                                       class="form-control"
+                                       type="email"
+                                       name="email"
+                                       value="{{ old('email', Auth::user()->email) }}"
+                                       maxlength="255"
+                                       autocomplete="email"
+                                       required>
+                                <div class="form-text">Tautan reset password dikirim melalui Mailpit lokal.</div>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Simpan email</button>
+                        </form>
+
+                        <hr>
+                        <form action="{{ route('password.update') }}" method="POST">
+                            @csrf
                         <div class="mb-3">
                             <label class="form-label" for="password-old">
                                 Password lama
@@ -282,8 +299,7 @@
                             Simpan password
                         </button>
                     </div>
-
-                </form>
+                        </form>
             </div>
         </div>
     </div>

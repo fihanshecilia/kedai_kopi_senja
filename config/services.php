@@ -18,9 +18,9 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
-    'supplier' => [
-        'price_endpoint' => env('SUPPLIER_PRICE_ENDPOINT'),
-        'api_key' => env('SUPPLIER_API_KEY'),
+    'layanan' => [
+        'url' => env('LAYANAN_URL'),
+        'api_key' => env('LAYANAN_API_KEY'),
     ],
 
     'resend' => [

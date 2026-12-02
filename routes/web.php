@@ -6,16 +6,26 @@ use App\Http\Controllers\Kasir\PesananController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\CsvImportController;
+use App\Http\Controllers\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/forgot-password', [PasswordResetController::class, 'requestForm'])->name('password.request');
+Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+    ->middleware('throttle:6,1')
+    ->name('password.email');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'resetForm'])->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])
+    ->middleware('throttle:6,1')
+    ->name('password.store');
 
 Route::redirect('/', '/login');
 
 Route::middleware(['auth'])->group(function () {
     Route::post('/password', [StaffAccountController::class, 'updatePassword'])->name('password.update');
+    Route::post('/account/email', [StaffAccountController::class, 'updateEmail'])->name('account.email.update');
 
     Route::middleware('role:manajer')->prefix('manajer')->name('manajer.')->group(function () {
 
@@ -31,6 +41,7 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/bahan/{bahan}/status', [BahanController::class, 'toggleStatus'])->name('bahan.status');
 
         Route::post('/stok-masuk', [BahanController::class, 'stockIn'])->name('stok-masuk.store');
+        Route::post('/penyesuaian-stok', [BahanController::class, 'adjustStock'])->name('penyesuaian-stok.store');
 
         Route::get('/resep', [BahanController::class, 'recipes'])->name('resep.index');
         Route::post('/resep', [BahanController::class, 'storeRecipe'])->name('resep.store');

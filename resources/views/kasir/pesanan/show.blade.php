@@ -12,13 +12,15 @@
         <p><strong>Waktu:</strong> {{ $pesanan->created_at->format('d-m-Y H:i') }}</p>
         <p><strong>Status:</strong> {{ ucfirst($pesanan->status) }}</p>
         <p><strong>Pembayaran:</strong> {{ strtoupper($pesanan->metode_pembayaran) }}</p>
-        <table class="table"><thead><tr><th>Menu</th><th>Jumlah</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>
+        <table class="table"><thead><tr><th>Menu</th><th>Ukuran</th><th>Jumlah</th><th>Harga</th><th>Diskon</th><th>Subtotal</th></tr></thead><tbody>
             @foreach ($pesanan->detailPesanans as $item)
-                <tr><td>{{ $item->nama_menu }}</td><td>{{ $item->jumlah }}</td><td>Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}</td><td>Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td></tr>
+                <tr><td>{{ $item->nama_menu }}</td><td>{{ ucfirst($item->ukuran) }}</td><td>{{ $item->jumlah }}</td><td>Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}</td><td>{{ number_format($item->diskon_persen, 0, ',', '.') }}%</td><td>Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td></tr>
             @endforeach
         </tbody></table>
         <div class="text-end">
-            <div>Subtotal: Rp {{ number_format($pesanan->subtotal, 0, ',', '.') }}</div>
+            <div>Subtotal sebelum diskon: Rp {{ number_format($pesanan->subtotal + $pesanan->diskon, 0, ',', '.') }}</div>
+            @if ($pesanan->diskon > 0)<div>Diskon: -Rp {{ number_format($pesanan->diskon, 0, ',', '.') }}</div>@endif
+            <div>Subtotal setelah diskon: Rp {{ number_format($pesanan->subtotal, 0, ',', '.') }}</div>
             <div>Service (5%): Rp {{ number_format($pesanan->service, 0, ',', '.') }}</div>
             <div>Pajak (10%): Rp {{ number_format($pesanan->pajak, 0, ',', '.') }}</div>
             <strong>Total: Rp {{ number_format($pesanan->total_harga, 0, ',', '.') }}</strong>

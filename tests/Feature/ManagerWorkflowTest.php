@@ -29,8 +29,8 @@ class ManagerWorkflowTest extends TestCase
         $lastUpdatedAt = $bahan->harga_diperbarui_pada->toDateTimeString();
         Auth::login($manager);
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'test-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
         ]);
         Http::fake(function () {
             throw new ConnectionException('Supplier unavailable');
@@ -38,7 +38,7 @@ class ManagerWorkflowTest extends TestCase
 
         $this->post('/manajer/sinkronisasi-harga')
             ->assertRedirect()
-            ->assertSessionHas('supplier_fallback');
+            ->assertSessionHas('supplier_fallback', fn (string $message) => str_contains($message, 'Koneksi ke Supplier gagal'));
 
         $this->assertEquals(1200, $bahan->fresh()->harga_satuan);
         $this->assertTrue($bahan->fresh()->harga_tersedia);
@@ -51,8 +51,8 @@ class ManagerWorkflowTest extends TestCase
         $lastUpdatedAt = $bahan->harga_diperbarui_pada->toDateTimeString();
         Auth::login($this->staff('manajer'));
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'test-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
         ]);
         Http::fake(function () {
             throw new ConnectionException('cURL error 28: Operation timed out');
@@ -60,7 +60,7 @@ class ManagerWorkflowTest extends TestCase
 
         $this->post('/manajer/sinkronisasi-harga')
             ->assertRedirect()
-            ->assertSessionHas('supplier_fallback');
+            ->assertSessionHas('supplier_fallback', fn (string $message) => str_contains($message, 'timeout'));
 
         $this->assertEquals(1200, $bahan->fresh()->harga_satuan);
         $this->assertSame($lastUpdatedAt, $bahan->fresh()->harga_diperbarui_pada->toDateTimeString());
@@ -72,14 +72,15 @@ class ManagerWorkflowTest extends TestCase
         $bahan = $this->ingredient();
         Auth::login($manager);
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'test-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
         ]);
         Http::fake([
-            'https://supplier.invalid/prices' => Http::response([
+            'https://supplier.invalid/harga-bahan' => Http::response([
+                'diperbarui' => '2026-11-01',
                 'data' => [
-                    ['nama' => '  BIJI   KOPI ', 'harga_satuan' => 1350],
-                    ['nama' => 'Bahan yang tidak dikenal', 'harga_satuan' => 900],
+                    ['kode' => 'BHN-001', 'nama' => '  BIJI   KOPI ', 'satuan_dasar' => 'g', 'harga_per_satuan' => 1350],
+                    ['kode' => 'BHN-002', 'nama' => 'Bahan yang tidak dikenal', 'satuan_dasar' => 'g', 'harga_per_satuan' => 900],
                 ],
             ]),
         ]);
@@ -90,8 +91,9 @@ class ManagerWorkflowTest extends TestCase
 
         $this->assertEquals(1350, $bahan->fresh()->harga_satuan);
         $this->assertNotNull($bahan->fresh()->harga_diperbarui_pada);
-        $this->assertTrue($bahan->fresh()->harga_diperbarui_pada->isToday());
-        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-key'));
+        $this->assertSame('2026-11-01', $bahan->fresh()->harga_diperbarui_pada->toDateString());
+        Http::assertSent(fn ($request) => $request->hasHeader('X-API-Key', 'test-key')
+            && $request->url() === 'https://supplier.invalid/harga-bahan');
     }
 
     public function test_rejected_supplier_api_key_uses_the_saved_price(): void
@@ -101,16 +103,16 @@ class ManagerWorkflowTest extends TestCase
         $lastUpdatedAt = $bahan->harga_diperbarui_pada->toDateTimeString();
         Auth::login($manager);
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'test-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
         ]);
         Http::fake([
-            'https://supplier.invalid/prices' => Http::response(['message' => 'Unauthorized'], 401),
+            'https://supplier.invalid/harga-bahan' => Http::response(['error' => 'API key tidak valid'], 401),
         ]);
 
         $this->post('/manajer/sinkronisasi-harga')
             ->assertRedirect()
-            ->assertSessionHas('supplier_fallback');
+            ->assertSessionHas('supplier_fallback', fn (string $message) => str_contains($message, 'HTTP 401'));
 
         $this->assertEquals(1200, $bahan->fresh()->harga_satuan);
         $this->assertSame($lastUpdatedAt, $bahan->fresh()->harga_diperbarui_pada->toDateTimeString());
@@ -122,8 +124,8 @@ class ManagerWorkflowTest extends TestCase
         $lastUpdatedAt = $bahan->harga_diperbarui_pada->toDateTimeString();
         Auth::login($this->staff('manajer'));
         config([
-            'services.supplier.price_endpoint' => null,
-            'services.supplier.api_key' => null,
+            'services.layanan.url' => null,
+            'services.layanan.api_key' => null,
         ]);
         Http::fake();
 
@@ -142,14 +144,15 @@ class ManagerWorkflowTest extends TestCase
         $lastUpdatedAt = $bahan->harga_diperbarui_pada->toDateTimeString();
         Auth::login($this->staff('manajer'));
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'test-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
         ]);
         Http::fake([
-            'https://supplier.invalid/prices' => Http::response([
+            'https://supplier.invalid/harga-bahan' => Http::response([
+                'diperbarui' => '2026-11-01',
                 'data' => [
-                    ['nama' => 'Biji Kopi', 'harga_satuan' => 1350],
-                    ['nama' => 'Harga Tidak Valid', 'harga_satuan' => -1],
+                    ['nama' => 'Biji Kopi', 'satuan_dasar' => 'g', 'harga_per_satuan' => 1350],
+                    ['nama' => 'Harga Tidak Valid', 'satuan_dasar' => 'g', 'harga_per_satuan' => -1],
                 ],
             ]),
         ]);
@@ -157,6 +160,32 @@ class ManagerWorkflowTest extends TestCase
         $this->post('/manajer/sinkronisasi-harga')
             ->assertRedirect()
             ->assertSessionHas('supplier_fallback');
+
+        $this->assertEquals(1200, $bahan->fresh()->harga_satuan);
+        $this->assertSame($lastUpdatedAt, $bahan->fresh()->harga_diperbarui_pada->toDateTimeString());
+    }
+
+    public function test_supplier_unit_mismatch_preserves_every_saved_price_and_date(): void
+    {
+        $bahan = $this->ingredient();
+        $lastUpdatedAt = $bahan->harga_diperbarui_pada->toDateTimeString();
+        Auth::login($this->staff('manajer'));
+        config([
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
+        ]);
+        Http::fake([
+            'https://supplier.invalid/harga-bahan' => Http::response([
+                'diperbarui' => '2026-11-01',
+                'data' => [
+                    ['nama' => 'Biji Kopi', 'satuan_dasar' => 'ml', 'harga_per_satuan' => 1350],
+                ],
+            ]),
+        ]);
+
+        $this->post('/manajer/sinkronisasi-harga')
+            ->assertRedirect()
+            ->assertSessionHas('supplier_fallback', fn (string $message) => str_contains($message, 'Satuan Supplier'));
 
         $this->assertEquals(1200, $bahan->fresh()->harga_satuan);
         $this->assertSame($lastUpdatedAt, $bahan->fresh()->harga_diperbarui_pada->toDateTimeString());
@@ -180,12 +209,13 @@ class ManagerWorkflowTest extends TestCase
         ]);
         Auth::login($this->staff('manajer'));
         config([
-            'services.supplier.price_endpoint' => 'https://supplier.invalid/prices',
-            'services.supplier.api_key' => 'test-key',
+            'services.layanan.url' => 'https://supplier.invalid',
+            'services.layanan.api_key' => 'test-key',
         ]);
         Http::fake([
-            'https://supplier.invalid/prices' => Http::response([
-                'data' => [['nama' => 'Biji Kopi', 'harga_satuan' => 1350]],
+            'https://supplier.invalid/harga-bahan' => Http::response([
+                'diperbarui' => '2026-11-01',
+                'data' => [['nama' => 'Biji Kopi', 'satuan_dasar' => 'g', 'harga_per_satuan' => 1350]],
             ]),
         ]);
 

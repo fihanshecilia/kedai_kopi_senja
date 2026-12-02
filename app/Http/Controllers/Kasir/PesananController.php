@@ -33,11 +33,14 @@ class PesananController extends Controller
             ->paginate(20)
             ->withQueryString();
         $menus = Menu::where('status_aktif', true)->orderBy('nama')->get();
+        $time = now()->format('H:i');
+        $happyHour = $time >= '14:00' && $time < '16:00';
 
         return view('kasir.pesanan.index', [
             'pesanans' => $pesanans,
             'menus' => $menus,
             'filters' => $filters,
+            'happyHour' => $happyHour,
         ]);
     }
 
@@ -46,8 +49,9 @@ class PesananController extends Controller
         $data = $request->validate([
             'nama_pelanggan' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id_menu' => ['required', 'integer', 'distinct', 'exists:menus,id_menu'],
+            'items.*.id_menu' => ['required', 'integer', 'exists:menus,id_menu'],
             'items.*.jumlah' => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.ukuran' => ['sometimes', 'in:reguler,large'],
             'metode_pembayaran' => ['required', 'in:tunai,qris'],
         ]);
 
